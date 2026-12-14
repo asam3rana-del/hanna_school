@@ -178,7 +178,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                             Text(sub, style: TextStyle(color: pal.onHeader.withValues(alpha: 0.7))),
                             if (s.gym.isNotEmpty) ...[
                               const SizedBox(height: 4),
-                              Text(Loc.t('Licensed to: ${s.school}', 'لائسنس: ${s.school}'),
+                              Text(Loc.t('Licensed to: ${s.gym}', 'لائسنس: ${s.gym}'),
                                   style: TextStyle(color: pal.gold, fontWeight: FontWeight.w700)),
                             ],
                           ]),
