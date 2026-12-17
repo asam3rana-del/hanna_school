@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../db/school_repo.dart';
 import '../models/models.dart';
+import '../services/csv_io.dart';
 import '../services/messaging.dart';
 import '../services/pdf_service.dart';
 import '../theme/theme_manager.dart';
@@ -79,6 +80,15 @@ class _DefaultersScreenState extends State<DefaultersScreen> with AutoRefresh {
         subtitle: Loc.t('${list.length} students · ${Fmt.money(total)}', '${list.length} طلبہ · ${Fmt.money(total)}'),
         actions: [
           IconButton(tooltip: Loc.t('Print list', 'فہرست پرنٹ'), onPressed: list.isEmpty ? null : _pdf, icon: Icon(Icons.print_outlined, color: pal.gold)),
+          IconButton(
+              tooltip: Loc.t('Excel (CSV)', 'ایکسل (CSV)'),
+              onPressed: list.isEmpty
+                  ? null
+                  : () async {
+                      final m = await CsvExports.defaulters(list);
+                      if (context.mounted) toast(context, m);
+                    },
+              icon: Icon(Icons.table_view_outlined, color: pal.gold)),
           IconButton(
               tooltip: Loc.t('Share PDF', 'پی ڈی ایف بھیجیں'),
               onPressed: list.isEmpty ? null : () => _pdf(share: true),

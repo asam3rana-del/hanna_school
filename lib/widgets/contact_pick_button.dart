@@ -1,3 +1,4 @@
+import '../app_info.dart';
 import 'package:flutter/material.dart';
 
 import '../services/contact_picker.dart';
@@ -46,7 +47,9 @@ class ContactPickButton extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => IconButton(
+  Widget build(BuildContext context) => AppInfo.isPlayStore
+      ? const SizedBox.shrink()
+      : IconButton(
         icon: Icon(Icons.contacts, color: color ?? Theme.of(context).colorScheme.primary),
         tooltip: Loc.t('Pick from contacts', 'رابطوں سے چنیں'),
         onPressed: () => _pick(context),

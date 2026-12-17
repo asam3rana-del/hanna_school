@@ -168,6 +168,7 @@ class UpdateService {
 
   /// App khulne par: 6 ghante mein ek dafa, chup chaap. Kabhi app nahi rokta.
   static Future<void> checkOnStart(BuildContext context) async {
+    if (AppInfo.isPlayStore) return; // Play Store khud update deta hai
     final cur = currentBuild;
     if (cur <= 0 || _showing) return;
     try {
@@ -186,6 +187,10 @@ class UpdateService {
   /// Settings > "Check for update".
   static Future<void> checkNow(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    if (AppInfo.isPlayStore) {
+      messenger.showSnackBar(const SnackBar(content: Text('Updates come from Google Play Store.')));
+      return;
+    }
     if (busy) {
       _showProgress(context);
       return;

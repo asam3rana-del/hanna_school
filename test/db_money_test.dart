@@ -10,6 +10,7 @@ import 'package:hanna_school/db/school_repo.dart';
 import 'package:hanna_school/db/user_repository.dart';
 import 'package:hanna_school/models/models.dart';
 import 'package:hanna_school/models/school_models.dart';
+import 'package:hanna_school/services/csv_io.dart';
 import 'package:hanna_school/services/session.dart';
 import 'package:hanna_school/utils/fmt.dart';
 
@@ -184,5 +185,27 @@ void main() {
     expect(r3.passed, isFalse);
     final n = await GymDb.instance.count('SELECT COUNT(*) FROM marks WHERE exam_id = ? AND student_id = ? AND deleted = 0', [exam, s1.id]);
     expect(n, 2);
+  });
+
+  test('excel/csv import: students, new class, previous dues, bad lines skipped', () async {
+    final csv = Csv.parse('Student Name,Father,Class,Section,Roll No,Phone,Previous Dues,DOB\n'
+        'Imran,Aslam,Class 1,,5,0300-1111111,2500,05/06/2016\n'
+        'Nadia,Aslam,Class 9,B,1,0300-1111111,0,\n'
+        ',No Name,Class 1,,,,,\n'
+        'Kashif,Riaz,,,,,,\n');
+    final plan = await StudentImport.plan(csv);
+    expect(plan.rows.length, 4);
+    expect(plan.okCount, 2);
+    expect(plan.newClasses, ['Class 9 - B']);
+    final n = await StudentImport.run(plan);
+    expect(n, 2);
+    final found = await StudentRepo.search('Imran');
+    expect(found.single.dues, 2500);
+    expect(found.single.student.dob, '2016-06-05');
+    final nadia = (await StudentRepo.search('Nadia')).single;
+    expect(nadia.className, 'Class 9 - B');
+    // Dobara wahi file: admission no naye bante hain, magar class dobara nahi banti.
+    final again = await StudentImport.plan(csv);
+    expect(again.newClasses, isEmpty);
   });
 }

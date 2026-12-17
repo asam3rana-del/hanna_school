@@ -4,6 +4,10 @@ class AppInfo {
 
   /// App ka naam (phone / PC par icon ke neeche). Badalna ho to yahan + build.yml + tools/android_fix.sh.
   static const appName = 'Hanna School';
+
+  /// Google Play wali build (`--dart-define=STORE=play`): app ke andar APK update aur contacts permission band.
+  static const store = String.fromEnvironment('STORE');
+  static bool get isPlayStore => store == 'play';
   static const tagline = 'School Fee Management';
   static const developer = 'Asam Hameed';
   static const business = 'Hanna Solutions';

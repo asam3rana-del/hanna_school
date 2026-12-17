@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../db/school_repo.dart';
 import '../models/models.dart';
+import '../services/csv_io.dart';
+import '../services/perm.dart';
 import '../theme/theme_manager.dart';
 import '../utils/desktop_layout.dart';
 import '../utils/fmt.dart';
@@ -10,6 +12,7 @@ import '../widgets/refresh.dart';
 import '../widgets/ui.dart';
 import 'fee_sheets.dart';
 import 'home_shell.dart';
+import 'import_screen.dart';
 import 'student_form_screen.dart';
 import 'student_profile_screen.dart';
 
@@ -85,7 +88,30 @@ class _StudentsScreenState extends State<StudentsScreen> with AutoRefresh {
       backgroundColor: pal.bg,
       appBar: gymAppBar(Loc.t('Students', 'طلبہ'),
           subtitle: Loc.t('${list.length} shown · dues ${Fmt.money(dues)}', '${list.length} · بقایا ${Fmt.money(dues)}'),
-          actions: const [SyncBadge(), SizedBox(width: 6)]),
+          actions: [
+            PopupMenuButton<String>(
+              color: pal.card,
+              icon: Icon(Icons.more_vert, color: pal.gold),
+              onSelected: (v) async {
+                if (v == 'export') {
+                  final status = switch (_filter) { 'left' => 'left', 'passed' => 'passed', 'all' => '', _ => 'active' };
+                  try {
+                    final m = await CsvExports.students(classId: _classId, status: status);
+                    if (context.mounted) toast(context, m);
+                  } catch (e) {
+                    if (context.mounted) toast(context, '$e');
+                  }
+                }
+                if (v == 'import' && context.mounted) await push(context, const ImportStudentsScreen());
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'export', child: Text(Loc.t('Export to Excel (CSV)', 'ایکسل میں (CSV)'))),
+                if (Perm.canManage) PopupMenuItem(value: 'import', child: Text(Loc.t('Import from Excel (CSV)', 'ایکسل سے امپورٹ (CSV)'))),
+              ],
+            ),
+            const SyncBadge(),
+            const SizedBox(width: 6),
+          ]),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: pal.gold,
         foregroundColor: pal.onGold,

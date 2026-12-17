@@ -17,6 +17,7 @@ class Audit {
     'challan_add': ('Charge / challan added', 'چارج / چالان شامل'),
     'challan_cancel': ('Challan cancelled', 'چالان منسوخ'),
     'challan_edit': ('Challan amount changed', 'چالان کی رقم بدلی'),
+    'import': ('Students imported', 'طلبہ امپورٹ'),
     'fine_apply': ('Late fine applied', 'لیٹ جرمانہ لگایا'),
     'student_delete': ('Student deleted', 'طالب علم مٹایا'),
     'student_status': ('Student left / passed out', 'طالب علم چھوڑ گیا / پاس'),

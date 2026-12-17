@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../db/school_repo.dart';
 import '../models/models.dart';
+import '../services/csv_io.dart';
 import '../utils/fmt.dart';
 import '../utils/loc.dart';
 import '../widgets/refresh.dart';
@@ -77,6 +78,25 @@ class _ReportsScreenState extends State<ReportsScreen> with AutoRefresh {
     return Scaffold(
       backgroundColor: pal.bg,
       appBar: gymAppBar(Loc.t('Reports', 'رپورٹس'), subtitle: '${Fmt.dateOf(_from)} – ${Fmt.dateOf(_to)}', actions: [
+        PopupMenuButton<String>(
+          color: pal.card,
+          icon: Icon(Icons.table_view_outlined, color: pal.gold),
+          tooltip: Loc.t('Excel (CSV)', 'ایکسل (CSV)'),
+          onSelected: (v) async {
+            try {
+              final m = v == 'fees'
+                  ? await CsvExports.collection(Fmt.ymd(_from), Fmt.ymd(_to))
+                  : await CsvExports.expenses(Fmt.ymd(_from), Fmt.ymd(_to));
+              if (context.mounted) toast(context, m);
+            } catch (e) {
+              if (context.mounted) toast(context, '$e');
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'fees', child: Text(Loc.t('Fee collection (CSV)', 'فیس وصولی (CSV)'))),
+            PopupMenuItem(value: 'exp', child: Text(Loc.t('Expenses (CSV)', 'اخراجات (CSV)'))),
+          ],
+        ),
         IconButton(
           tooltip: Loc.t('Expenses', 'اخراجات'),
           onPressed: () => push(context, const ExpensesScreen()),

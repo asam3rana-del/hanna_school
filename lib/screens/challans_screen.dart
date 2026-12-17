@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../db/school_repo.dart';
 import '../db/user_repository.dart';
 import '../models/models.dart';
+import '../services/csv_io.dart';
 import '../services/pdf_service.dart';
 import '../services/perm.dart';
 import '../theme/theme_manager.dart';
@@ -121,10 +122,16 @@ class _ChallansScreenState extends State<ChallansScreen> with AutoRefresh {
             onSelected: (v) {
               if (v == 'fine') _lateFine();
               if (v == 'charge') showClassChargeSheet(context, _classes, ym: _ym);
+              if (v == 'csv') {
+                CsvExports.challans(_ym).then((m) {
+                  if (context.mounted) toast(context, m);
+                });
+              }
             },
             itemBuilder: (_) => [
               PopupMenuItem(value: 'charge', child: Text(Loc.t('Add fee to a class (exam, annual…)', 'پوری کلاس پر فیس (امتحان، سالانہ…)'))),
               PopupMenuItem(value: 'fine', child: Text(Loc.t('Apply late fine', 'لیٹ جرمانہ لگائیں'))),
+              PopupMenuItem(value: 'csv', child: Text(Loc.t('Export month (CSV)', 'مہینہ ایکسل میں (CSV)'))),
             ],
           ),
       ]),

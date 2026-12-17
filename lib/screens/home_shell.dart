@@ -21,6 +21,7 @@ import 'expenses_screen.dart';
 import 'fees_screen.dart';
 import 'license_screen.dart';
 import 'login_screen.dart';
+import 'import_screen.dart';
 import 'office_screens.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
@@ -278,6 +279,9 @@ class MoreScreen extends StatelessWidget {
           pal.red, pal.redSoft, () => push(context, const NoticesScreen())),
       (Icons.contact_phone_outlined, Loc.t('Admission enquiries', 'داخلہ انکوائری'), Loc.t('Follow-ups · admit', 'فالو اپ · داخلہ'),
           pal.blue, pal.blueSoft, () => push(context, const EnquiriesScreen())),
+      if (Session.canManage)
+        (Icons.upload_file, Loc.t('Import students (Excel)', 'طلبہ امپورٹ (ایکسل)'), Loc.t('Bring your old register in one go', 'پرانا رجسٹر ایک ساتھ'),
+            pal.gold, pal.goldSoft, () => push(context, const ImportStudentsScreen())),
       (Icons.credit_card, Loc.t('ID cards', 'آئی ڈی کارڈ'), Loc.t('Print class-wise student cards', 'کلاس وار کارڈ پرنٹ'),
           pal.green, pal.greenSoft, () => push(context, const IdCardsScreen())),
       (Icons.warning_amber_rounded, Loc.t('Defaulters', 'نادہندگان'), Loc.t('Dues list · WhatsApp reminders · print', 'بقایا فہرست · واٹس ایپ · پرنٹ'),

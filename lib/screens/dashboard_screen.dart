@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../db/school_more_repo.dart';
 import '../db/school_repo.dart';
@@ -14,10 +15,13 @@ import 'challans_screen.dart';
 import 'classes_screen.dart';
 import 'defaulters_screen.dart';
 import 'fee_sheets.dart';
+import 'import_screen.dart';
 import 'home_shell.dart';
 import 'license_screen.dart';
 import 'office_screens.dart';
 import 'reports_screen.dart';
+import 'settings_screen.dart';
+import 'staff_screens.dart';
 import 'student_form_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -30,6 +34,9 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
   DashboardStats? _s;
   bool _noFees = false;
+  bool _anyClassFee = false;
+  int _staff = 0;
+  bool _setupHidden = true;
   (int, int, int, int) _att = (0, 0, 0, 0);
   int _enquiries = 0;
 
@@ -47,12 +54,17 @@ class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
     final classes = await ClassRepo.all(activeOnly: true);
     final att = await AttendanceRepo.todayStats();
     final enq = await EnquiryRepo.dueCount();
+    final staff = (await StaffRepo.all()).length;
+    final hidden = (await SharedPreferences.getInstance()).getBool('setup_hidden') ?? false;
     if (mounted) {
       setState(() {
         _att = att;
         _enquiries = enq;
         _s = s;
         _noFees = classes.isNotEmpty && classes.every((c) => c.monthlyFee <= 0);
+        _anyClassFee = classes.any((c) => c.monthlyFee > 0);
+        _staff = staff;
+        _setupHidden = hidden;
       });
     }
   }
@@ -85,6 +97,7 @@ class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
                   child: LayoutBuilder(builder: (context, box) {
                     final wide = box.maxWidth >= 1100;
                     final left = <Widget>[
+                      if (Session.canManage && !_setupHidden) _setup(s),
                       if (_noFees && Session.canManage) ...[
                         const SizedBox(height: 12),
                         _todo(Icons.settings_suggest_outlined, pal.amber,
@@ -272,6 +285,61 @@ class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
         subtitle: Text('${p.className} · ${Fmt.date(p.paidOn)}', style: TextStyle(color: pal.muted, fontSize: 12)),
         trailing: Text(Fmt.money(p.amount), style: TextStyle(color: p.isRefund ? pal.amber : pal.green, fontWeight: FontWeight.w800)),
       );
+
+  /// Naye school ke liye pehle qadam (sab ho jayein to khud chhup jata hai).
+  Widget _setup(DashboardStats s) {
+    final steps = <(bool, IconData, String, VoidCallback)>[
+      (GymSettings.schoolName != 'My School' && GymSettings.gymPhone.isNotEmpty, Icons.school_outlined,
+          Loc.t('School name, phone & logo (Settings)', 'اسکول کا نام، فون اور لوگو (سیٹنگز)'), () => push(context, const SettingsScreen())),
+      (_anyClassFee, Icons.class_outlined, Loc.t('Monthly fee of each class', 'ہر کلاس کی ماہانہ فیس'), () => push(context, const ClassesScreen())),
+      (s.activeStudents > 0, Icons.group_add_outlined, Loc.t('Add students (or import from Excel)', 'طلبہ شامل کریں (یا ایکسل سے)'),
+          () => push(context, const ImportStudentsScreen())),
+      (s.monthGenerated, Icons.post_add, Loc.t("Make this month's fee challans", 'اس مہینے کے فیس چالان'), () => push(context, const ChallansScreen())),
+      (_staff > 0, Icons.badge_outlined, Loc.t('Add teachers & staff', 'ٹیچر اور اسٹاف شامل کریں'), () => push(context, const StaffScreen())),
+    ];
+    final done = steps.where((e) => e.$1).length;
+    if (done == steps.length) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: PCard(
+        borderColor: pal.gold.withValues(alpha: 0.6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(Icons.rocket_launch_outlined, color: pal.gold),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(Loc.t('Getting started  ($done/${steps.length})', 'شروعات  ($done/${steps.length})'),
+                  style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900)),
+            ),
+            IconButton(
+              tooltip: Loc.t('Hide', 'چھپائیں'),
+              icon: Icon(Icons.close, color: pal.muted, size: 18),
+              onPressed: () async {
+                (await SharedPreferences.getInstance()).setBool('setup_hidden', true);
+                if (mounted) setState(() => _setupHidden = true);
+              },
+            ),
+          ]),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(value: done / steps.length, minHeight: 6, backgroundColor: pal.cardAlt, color: pal.gold),
+          ),
+          const SizedBox(height: 6),
+          for (final (ok, icon, text, onTap) in steps)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              onTap: ok ? null : onTap,
+              leading: Icon(ok ? Icons.check_circle : icon, color: ok ? pal.green : pal.gold),
+              title: Text(text,
+                  style: TextStyle(
+                      color: ok ? pal.muted : pal.ink, fontWeight: ok ? FontWeight.w500 : FontWeight.w700, decoration: ok ? TextDecoration.lineThrough : null)),
+              trailing: ok ? null : Icon(Icons.chevron_right, color: pal.muted),
+            ),
+        ]),
+      ),
+    );
+  }
 
   Widget _todo(IconData icon, Color color, String text, VoidCallback onTap) => PCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

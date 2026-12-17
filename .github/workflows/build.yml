@@ -298,7 +298,11 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
 
       # Google Play sirf Android App Bundle (.aab) leta hai. Wahi signing key (upload key) se.
-      - run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=APP_BUILD=${{ github.run_number }}
+      # Play policy: "install packages" (app ke andar APK update) aur contacts ki ijazat Play build mein NAHI.
+      # STORE=play: app update Play Store se, contacts button chhupa. (APK upar ban chuka — us mein dono hain.)
+      - name: Play Store manifest (no install-packages / contacts)
+        run: bash tools/play_manifest.sh
+      - run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=APP_BUILD=${{ github.run_number }} --dart-define=STORE=play
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
