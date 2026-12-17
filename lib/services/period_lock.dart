@@ -15,12 +15,13 @@ class PeriodLock {
     'challans': 'issue_date',
     'challan_items': '',
     'expenses': 'date',
+    'salaries': 'paid_on',
   };
 
   /// In fields ki tabdeeli hisaab badalti hai (baqi — note, due_date — chal sakti hain).
   static const _moneyFields = <String>{
     'amount', 'total', 'gross', 'discount', 'fine', 'deleted', 'status', 'kind', 'student_id', 'challan_id',
-    'method', 'paid_on', 'issue_date', 'date', 'head',
+    'method', 'paid_on', 'issue_date', 'date', 'head', 'net', 'basic', 'allowance', 'deduction', 'advance_cut',
   };
 
   /// Khali = koi lock nahi. Warna 'YYYY-MM-DD' (is din samait band).

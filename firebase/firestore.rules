@@ -41,7 +41,7 @@ service cloud.firestore {
     }
 
     function receptionCanCreate(table) {
-      return table in ['students', 'payments', 'challans', 'challan_items'];
+      return table in ['students', 'payments', 'challans', 'challan_items', 'attendance', 'homework', 'marks', 'enquiries'];
     }
 
     function receptionCreateIsSafe(table) {
@@ -49,14 +49,15 @@ service cloud.firestore {
               && request.resource.data.get('kind', 'payment') == 'payment')
         || (table == 'challans'
               && request.resource.data.get('status', 'active') != 'cancelled')
-        || (table in ['students', 'challan_items']);
+        || (table in ['students', 'challan_items', 'attendance', 'homework', 'marks', 'enquiries']);
     }
 
     function canReadTable(gym, table) {
       return isOwnerOf(gym)
         || isManagerDevice(gym)
         || (isReceptionDevice(gym)
-            && table in ['_state', 'classes', 'students', 'challans', 'challan_items', 'payments']);
+            && table in ['_state', 'classes', 'students', 'challans', 'challan_items', 'payments', 'attendance', 'staff',
+                         'subjects', 'exams', 'marks', 'timetable', 'homework', 'enquiries', 'notices']);
     }
 
     function canCreateTable(gym, table) {
@@ -73,7 +74,7 @@ service cloud.firestore {
       return isOwnerOf(gym)
         || (isManagerDevice(gym) && table != 'users' && table != 'settings' && table != 'audit_log')
         || (isReceptionDevice(gym)
-            && ((table in ['students']
+            && ((table in ['students', 'attendance', 'homework', 'marks', 'enquiries']
                  && request.resource.data.get('deleted', 0) == 0)
                 || (receptionCanCreate(table)
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['server_at']))));

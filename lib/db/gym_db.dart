@@ -22,7 +22,7 @@ class GymDb {
   static final GymDb instance = GymDb._();
 
   static const fileName = 'hanna_school.db';
-  static const schemaVersion = 1;
+  static const schemaVersion = 2; // v2: haazri, staff, tankhwah, exams, timetable, homework, enquiry, notice
 
   /// Cloud ke saath sync hone wali tables (is tarteeb mein push / pull).
   static const syncTables = <String>[
@@ -34,6 +34,17 @@ class GymDb {
     'challan_items',
     'payments',
     'expenses',
+    'attendance',
+    'staff',
+    'staff_attendance',
+    'salaries',
+    'subjects',
+    'exams',
+    'marks',
+    'timetable',
+    'homework',
+    'enquiries',
+    'notices',
     'audit_log',
   ];
 
@@ -161,6 +172,44 @@ class GymDb {
       'CREATE INDEX IF NOT EXISTS ix_pay_ref ON payments(ref_id)',
       'CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, category TEXT NOT NULL, amount REAL NOT NULL DEFAULT 0, '
           'date TEXT NOT NULL, note TEXT, paid_to TEXT, method TEXT, $_sync)',
+      // ---- v2: poora school ----
+      // Haazri: status P (present) / A (absent) / L (late) / V (leave). Aik student, aik din = aik line.
+      'CREATE TABLE IF NOT EXISTS attendance (id TEXT PRIMARY KEY, student_id TEXT NOT NULL, class_id TEXT, date TEXT NOT NULL, '
+          'status TEXT NOT NULL DEFAULT \'P\', note TEXT, $_sync)',
+      'CREATE TABLE IF NOT EXISTS staff (id TEXT PRIMARY KEY, code TEXT, name TEXT NOT NULL, father_name TEXT, designation TEXT, '
+          'subject TEXT, phone TEXT, cnic TEXT, address TEXT, qualification TEXT, join_date TEXT, salary REAL NOT NULL DEFAULT 0, '
+          'class_id TEXT, status TEXT NOT NULL DEFAULT \'active\', left_on TEXT, notes TEXT, photo TEXT, $_sync)',
+      'CREATE TABLE IF NOT EXISTS staff_attendance (id TEXT PRIMARY KEY, staff_id TEXT NOT NULL, date TEXT NOT NULL, '
+          'status TEXT NOT NULL DEFAULT \'P\', note TEXT, $_sync)',
+      // Tankhwah (kind salary) ya peshgi (kind advance). net = basic + allowance - deduction - advance_cut.
+      'CREATE TABLE IF NOT EXISTS salaries (id TEXT PRIMARY KEY, staff_id TEXT NOT NULL, kind TEXT NOT NULL DEFAULT \'salary\', '
+          'month TEXT, basic REAL NOT NULL DEFAULT 0, allowance REAL NOT NULL DEFAULT 0, deduction REAL NOT NULL DEFAULT 0, '
+          'advance_cut REAL NOT NULL DEFAULT 0, net REAL NOT NULL DEFAULT 0, paid_on TEXT NOT NULL, method TEXT, note TEXT, '
+          'expense_id TEXT, $_sync)',
+      'CREATE TABLE IF NOT EXISTS subjects (id TEXT PRIMARY KEY, class_id TEXT NOT NULL, name TEXT NOT NULL, '
+          'total_marks REAL NOT NULL DEFAULT 100, sort INTEGER NOT NULL DEFAULT 0, teacher_id TEXT, $_sync)',
+      'CREATE TABLE IF NOT EXISTS exams (id TEXT PRIMARY KEY, name TEXT NOT NULL, session TEXT, start_date TEXT, '
+          'note TEXT, status TEXT NOT NULL DEFAULT \'open\', $_sync)',
+      'CREATE TABLE IF NOT EXISTS marks (id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, student_id TEXT NOT NULL, subject_id TEXT NOT NULL, '
+          'total REAL NOT NULL DEFAULT 100, obtained REAL NOT NULL DEFAULT 0, absent INTEGER NOT NULL DEFAULT 0, $_sync)',
+      // day: 1 = Monday ... 6 = Saturday.
+      'CREATE TABLE IF NOT EXISTS timetable (id TEXT PRIMARY KEY, class_id TEXT NOT NULL, day INTEGER NOT NULL, period INTEGER NOT NULL, '
+          'start_time TEXT, end_time TEXT, subject TEXT, teacher_id TEXT, $_sync)',
+      'CREATE TABLE IF NOT EXISTS homework (id TEXT PRIMARY KEY, class_id TEXT NOT NULL, date TEXT NOT NULL, subject TEXT, '
+          'body TEXT NOT NULL, by_user TEXT, $_sync)',
+      'CREATE TABLE IF NOT EXISTS enquiries (id TEXT PRIMARY KEY, name TEXT NOT NULL, father_name TEXT, phone TEXT, class_wanted TEXT, '
+          'date TEXT NOT NULL, follow_up TEXT, source TEXT, status TEXT NOT NULL DEFAULT \'new\', notes TEXT, student_id TEXT, $_sync)',
+      'CREATE TABLE IF NOT EXISTS notices (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT, audience TEXT NOT NULL DEFAULT \'all\', '
+          'class_id TEXT, date TEXT NOT NULL, by_user TEXT, $_sync)',
+      'CREATE INDEX IF NOT EXISTS ix_att_day ON attendance(date, class_id)',
+      'CREATE INDEX IF NOT EXISTS ix_att_student ON attendance(student_id, date)',
+      'CREATE INDEX IF NOT EXISTS ix_satt_day ON staff_attendance(date)',
+      'CREATE INDEX IF NOT EXISTS ix_sal_staff ON salaries(staff_id, month)',
+      'CREATE INDEX IF NOT EXISTS ix_sub_class ON subjects(class_id)',
+      'CREATE INDEX IF NOT EXISTS ix_marks_exam ON marks(exam_id, student_id)',
+      'CREATE INDEX IF NOT EXISTS ix_tt_class ON timetable(class_id, day)',
+      'CREATE INDEX IF NOT EXISTS ix_hw_class ON homework(class_id, date)',
+      'CREATE INDEX IF NOT EXISTS ix_enq_status ON enquiries(status, follow_up)',
       // ---- Audit log: kaun, kab, kya — sirf naya likha jata hai, kabhi badla / mitaya nahi ----
       'CREATE TABLE IF NOT EXISTS audit_log (id TEXT PRIMARY KEY, at INTEGER NOT NULL DEFAULT 0, user TEXT, role TEXT, '
           'device TEXT, action TEXT NOT NULL, entity TEXT, entity_id TEXT, summary TEXT, amount REAL NOT NULL DEFAULT 0, $_sync)',

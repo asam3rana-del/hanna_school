@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../db/school_more_repo.dart';
 import '../db/school_repo.dart';
 import '../db/user_repository.dart';
 import '../models/models.dart';
@@ -15,6 +16,7 @@ import 'defaulters_screen.dart';
 import 'fee_sheets.dart';
 import 'home_shell.dart';
 import 'license_screen.dart';
+import 'office_screens.dart';
 import 'reports_screen.dart';
 import 'student_form_screen.dart';
 
@@ -28,6 +30,8 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
   DashboardStats? _s;
   bool _noFees = false;
+  (int, int, int, int) _att = (0, 0, 0, 0);
+  int _enquiries = 0;
 
   @override
   void initState() {
@@ -41,8 +45,12 @@ class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
   Future<void> _load() async {
     final s = await ReportRepo.dashboard();
     final classes = await ClassRepo.all(activeOnly: true);
+    final att = await AttendanceRepo.todayStats();
+    final enq = await EnquiryRepo.dueCount();
     if (mounted) {
       setState(() {
+        _att = att;
+        _enquiries = enq;
         _s = s;
         _noFees = classes.isNotEmpty && classes.every((c) => c.monthlyFee <= 0);
       });
@@ -88,6 +96,18 @@ class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
                         _todo(Icons.post_add, pal.blue,
                             Loc.t("${Fmt.monthLabel(Fmt.today())} challans not made yet", '${Fmt.monthLabel(Fmt.today())} کے چالان ابھی نہیں بنے'),
                             () => push(context, const ChallansScreen())),
+                      ],
+                      if (_att.$4 > 0 && s.activeStudents > 0 && Fmt.today().weekday != DateTime.sunday) ...[
+                        const SizedBox(height: 12),
+                        _todo(Icons.fact_check_outlined, pal.amber,
+                            Loc.t('Attendance not marked in ${_att.$4} class(es) today', 'آج ${_att.$4} کلاس(وں) کی حاضری نہیں لگی'),
+                            () => HomeShell.tab.value = 3),
+                      ],
+                      if (_enquiries > 0) ...[
+                        const SizedBox(height: 12),
+                        _todo(Icons.contact_phone_outlined, pal.blue,
+                            Loc.t('$_enquiries admission enquiry follow-up(s) due', '$_enquiries داخلہ انکوائری فالو اپ'),
+                            () => push(context, const EnquiriesScreen())),
                       ],
                       SectionTitle(Loc.t('This month', 'یہ مہینہ')),
                       _stats(s),
@@ -166,6 +186,7 @@ class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
             _heroAction(Icons.person_add_alt_1, Loc.t('New admission', 'نیا داخلہ'), () => push(context, const StudentFormScreen())),
             if (Session.canManage)
               _heroAction(Icons.receipt_long_outlined, Loc.t('Challans', 'چالان'), () => push(context, const ChallansScreen())),
+            _heroAction(Icons.fact_check_outlined, Loc.t('Attendance', 'حاضری'), () => HomeShell.tab.value = 3),
             _heroAction(Icons.warning_amber_rounded, Loc.t('Defaulters', 'نادہندگان'), () => push(context, const DefaultersScreen())),
           ]),
         ]),
@@ -199,6 +220,15 @@ class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
         soft: pal.redSoft,
         hint: Fmt.money(s.totalDues),
         onTap: () => push(context, const DefaultersScreen()),
+      ),
+      StatCard(
+        icon: Icons.fact_check_outlined,
+        label: Loc.t('Attendance today', 'آج کی حاضری'),
+        value: _att.$1 == 0 ? '-' : '${(_att.$2 * 100 / _att.$1).round()}%',
+        color: pal.green,
+        soft: pal.greenSoft,
+        hint: _att.$1 == 0 ? Loc.t('Not marked yet', 'ابھی نہیں لگی') : Loc.t('Absent ${_att.$3}', 'غیر حاضر ${_att.$3}'),
+        onTap: () => HomeShell.tab.value = 3,
       ),
       StatCard(
         icon: Icons.today_outlined,

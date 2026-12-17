@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../db/user_repository.dart';
@@ -37,6 +38,17 @@ class Messaging {
     try {
       await launchUrl(Uri(scheme: 'tel', path: p));
     } catch (_) {}
+  }
+
+  /// Kisi bhi app (WhatsApp group, SMS...) mein bhejne ke liye share sheet; PC par copy.
+  static Future<void> share(BuildContext context, String text, {String subject = ''}) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await Share.share(text, subject: subject.isEmpty ? null : subject);
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: text));
+      messenger?.showSnackBar(SnackBar(content: Text(Loc.t('Message copied', 'پیغام کاپی ہو گیا'))));
+    }
   }
 
   /// Fee reminder (Settings ka template). [months] = 'Nov 2026, Dec 2026'.
@@ -90,4 +102,25 @@ class Messaging {
     b.write('— ${GymSettings.schoolName}');
     return b.toString();
   }
+
+  /// Ghair-haazir bachche ke waldain ko.
+  static String absentText(String student, String className, String date) =>
+      'Assalam o Alaikum!\n'
+      'Respected parent, $student ($className) is absent from ${GymSettings.schoolName} today (${Fmt.date(date)}).\n'
+      'Please inform the school about the reason. Thank you.\n'
+      '— ${GymSettings.schoolName}';
+
+  static String homeworkText(String className, String date, List<(String, String)> items) {
+    final b = StringBuffer()
+      ..writeln('*${GymSettings.schoolName}* — Homework / Diary')
+      ..writeln('$className · ${Fmt.date(date)}')
+      ..writeln();
+    for (final (sub, body) in items) {
+      b.writeln(sub.isEmpty ? '• $body' : '• *$sub:* $body');
+    }
+    return b.toString().trim();
+  }
+
+  static String noticeText(String title, String body) =>
+      '*${GymSettings.schoolName}* — Notice\n*$title*\n${body.trim().isEmpty ? '' : '\n${body.trim()}\n'}\n— ${GymSettings.schoolName}';
 }

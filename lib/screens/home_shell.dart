@@ -9,25 +9,30 @@ import '../sync/gym_sync.dart';
 import '../utils/loc.dart';
 import '../widgets/refresh.dart';
 import '../widgets/ui.dart';
+import 'attendance_screen.dart';
 import 'audit_screen.dart';
 import 'challans_screen.dart';
 import 'classes_screen.dart';
 import 'cloud_setup_screen.dart';
 import 'dashboard_screen.dart';
 import 'defaulters_screen.dart';
+import 'exams_screens.dart';
 import 'expenses_screen.dart';
 import 'fees_screen.dart';
 import 'license_screen.dart';
 import 'login_screen.dart';
+import 'office_screens.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
+import 'staff_screens.dart';
 import 'students_screen.dart';
+import 'timetable_homework_screens.dart';
 
 /// Main dhancha: phone par neeche tabs, PC / tablet par baayen taraf sidebar.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
-  /// Kisi bhi screen se tab badalne ke liye (0 dashboard, 1 students, 2 fees, 3 challans, 4 more).
+  /// Kisi bhi screen se tab badalne ke liye (0 dashboard, 1 students, 2 fees, 3 attendance, 4 more).
   static final ValueNotifier<int> tab = ValueNotifier<int>(0);
 
   @override
@@ -51,7 +56,7 @@ class _HomeShellState extends State<HomeShell> {
         (Icons.space_dashboard_outlined, Icons.space_dashboard, Loc.t('Dashboard', 'ڈیش بورڈ')),
         (Icons.school_outlined, Icons.school, Loc.t('Students', 'طلبہ')),
         (Icons.payments_outlined, Icons.payments, Loc.t('Fees', 'فیس')),
-        (Icons.receipt_long_outlined, Icons.receipt_long, Loc.t('Challans', 'چالان')),
+        (Icons.fact_check_outlined, Icons.fact_check, Loc.t('Attendance', 'حاضری')),
         (Icons.grid_view_outlined, Icons.grid_view, Loc.t('More', 'مزید')),
       ];
 
@@ -62,7 +67,7 @@ class _HomeShellState extends State<HomeShell> {
       case 2:
         return const FeesScreen();
       case 3:
-        return const ChallansScreen();
+        return const AttendanceScreen();
       case 4:
         return const MoreScreen();
       default:
@@ -259,6 +264,22 @@ class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = <(IconData, String, String, Color, Color, VoidCallback)>[
+      (Icons.receipt_long_outlined, Loc.t('Fee challans', 'فیس چالان'), Loc.t('Monthly challans · print · late fine', 'ماہانہ چالان · پرنٹ · جرمانہ'),
+          pal.gold, pal.goldSoft, () => push(context, const ChallansScreen())),
+      (Icons.assignment_outlined, Loc.t('Exams & results', 'امتحانات اور نتائج'), Loc.t('Marks · position · result cards', 'نمبر · پوزیشن · رزلٹ کارڈ'),
+          pal.blue, pal.blueSoft, () => push(context, const ExamsScreen())),
+      (Icons.edit_note, Loc.t('Homework / diary', 'ہوم ورک / ڈائری'), Loc.t('Daily diary · send to parents', 'روز کی ڈائری · والدین کو'),
+          pal.green, pal.greenSoft, () => push(context, const HomeworkScreen())),
+      (Icons.calendar_view_week_outlined, Loc.t('Timetable', 'ٹائم ٹیبل'), Loc.t('Periods · teachers · print', 'پیریڈ · ٹیچر · پرنٹ'),
+          pal.purple, pal.purpleSoft, () => push(context, const TimetableScreen())),
+      (Icons.badge_outlined, Loc.t('Staff & salary', 'اسٹاف اور تنخواہ'), Loc.t('Teachers · attendance · salary slips', 'ٹیچر · حاضری · سلپ'),
+          pal.amber, pal.amberSoft, () => push(context, const StaffScreen())),
+      (Icons.campaign_outlined, Loc.t('Notices', 'نوٹس'), Loc.t('Holiday, meeting — to parents on WhatsApp', 'چھٹی، میٹنگ — والدین کو واٹس ایپ'),
+          pal.red, pal.redSoft, () => push(context, const NoticesScreen())),
+      (Icons.contact_phone_outlined, Loc.t('Admission enquiries', 'داخلہ انکوائری'), Loc.t('Follow-ups · admit', 'فالو اپ · داخلہ'),
+          pal.blue, pal.blueSoft, () => push(context, const EnquiriesScreen())),
+      (Icons.credit_card, Loc.t('ID cards', 'آئی ڈی کارڈ'), Loc.t('Print class-wise student cards', 'کلاس وار کارڈ پرنٹ'),
+          pal.green, pal.greenSoft, () => push(context, const IdCardsScreen())),
       (Icons.warning_amber_rounded, Loc.t('Defaulters', 'نادہندگان'), Loc.t('Dues list · WhatsApp reminders · print', 'بقایا فہرست · واٹس ایپ · پرنٹ'),
           pal.red, pal.redSoft, () => push(context, const DefaultersScreen())),
       (Icons.class_outlined, Loc.t('Classes & fees', 'کلاسیں اور فیس'), Loc.t('Monthly fee · sections · promote', 'ماہانہ فیس · سیکشن · اگلی کلاس'),

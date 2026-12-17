@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../db/school_more_repo.dart';
 import '../db/school_repo.dart';
 import '../models/models.dart';
+import '../models/school_models.dart';
 import '../services/perm.dart';
 import '../services/photo_service.dart';
 import '../theme/theme_manager.dart';
@@ -21,7 +23,9 @@ import 'student_profile_screen.dart';
 class StudentFormScreen extends StatefulWidget {
   final Student? student;
   final String? classId;
-  const StudentFormScreen({super.key, this.student, this.classId});
+  /// Admission enquiry se daakhla: naam / walid / phone pehle se bhare.
+  final Enquiry? enquiry;
+  const StudentFormScreen({super.key, this.student, this.classId, this.enquiry});
 
   @override
   State<StudentFormScreen> createState() => _StudentFormScreenState();
@@ -80,6 +84,13 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       _dob = Fmt.parseYmd(s.dob);
     } else {
       _classId = widget.classId;
+      final e = widget.enquiry;
+      if (e != null) {
+        _name.text = e.name;
+        _father.text = e.fatherName;
+        _phone.text = e.phone;
+        _notes.text = e.notes;
+      }
       StudentRepo.nextCode().then((c) {
         if (mounted && _code.text.isEmpty) setState(() => _code.text = c);
       });
@@ -214,6 +225,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
         admissionCharge: Fmt.toDouble(_admFee.text),
         openingDues: Fmt.toDouble(_opening.text),
       );
+      final enq = widget.enquiry;
+      if (enq != null) await EnquiryRepo.setStatus(enq.id, 'admitted', studentId: id);
       final paid = Fmt.toDouble(_paidNow.text);
       if (paid > 0) {
         final p = await PaymentRepo.create(studentId: id, amount: paid, method: _method, note: 'Admission');

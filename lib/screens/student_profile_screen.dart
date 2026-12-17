@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../db/school_more_repo.dart';
 import '../db/school_repo.dart';
 import '../models/models.dart';
+import '../models/school_models.dart';
 import '../services/messaging.dart';
 import '../services/pdf_service.dart';
 import '../services/perm.dart';
@@ -9,7 +11,9 @@ import '../utils/fmt.dart';
 import '../utils/loc.dart';
 import '../widgets/refresh.dart';
 import '../widgets/ui.dart';
+import 'attendance_screen.dart' show attColor;
 import 'fee_sheets.dart';
+import 'office_screens.dart';
 import 'student_form_screen.dart';
 
 /// Student ki poori tafseel + fee ka khaata.
@@ -25,6 +29,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with AutoRe
   StudentSummary? _s;
   List<LedgerLine> _ledger = [];
   List<StudentSummary> _siblings = [];
+  AttSummary _att = const AttSummary();
+  List<(String, String)> _absentDays = [];
   bool _loaded = false;
 
   @override
@@ -40,8 +46,13 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with AutoRe
     final s = await StudentRepo.summary(widget.studentId);
     final l = s == null ? <LedgerLine>[] : await StudentRepo.ledger(widget.studentId);
     final sib = s == null ? <StudentSummary>[] : await StudentRepo.siblings(s.student.familyCode, exceptId: s.student.id);
+    final (mf, mt) = monthRange(ymOf(Fmt.today()));
+    final att = await AttendanceRepo.studentSummary(widget.studentId, mf, mt);
+    final days = (await AttendanceRepo.studentDays(widget.studentId)).where((d) => d.$2 != Att.present).take(8).toList();
     if (!mounted) return;
     setState(() {
+      _att = att;
+      _absentDays = days;
       _s = s;
       _ledger = l;
       _siblings = sib;
@@ -187,6 +198,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with AutoRe
             if (s.dues > 0) _chip(Icons.print_outlined, Loc.t('Print challan', 'چالان پرنٹ'), _printStatement),
             if (Perm.canGenerateChallans)
               _chip(Icons.add_card_outlined, Loc.t('Add fee / charge', 'فیس / چارج'), () => showAddChargeSheet(context, st)),
+            _chip(Icons.description_outlined, Loc.t('Documents', 'کاغذات'), () => showStudentDocuments(context, s)),
             _chip(Icons.edit_outlined, Loc.t('Edit', 'تبدیل'), () => _menu('edit')),
           ]),
           if (!st.isActive)
@@ -208,6 +220,25 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with AutoRe
                 ]),
               ),
             ),
+          SectionTitle(Loc.t('Attendance · ${Fmt.monthLabel(Fmt.today())}', 'حاضری · ${Fmt.monthLabel(Fmt.today())}')),
+          PCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                Pill('P ${_att.present}', color: pal.green, soft: pal.greenSoft),
+                Pill('A ${_att.absent}', color: pal.red, soft: pal.redSoft),
+                Pill('L ${_att.late}', color: pal.amber, soft: pal.amberSoft),
+                Pill('Lv ${_att.leave}', color: pal.blue, soft: pal.blueSoft),
+                if (_att.days > 0) Pill('${_att.pct.toStringAsFixed(0)}%', color: pal.ink, soft: pal.cardAlt),
+              ]),
+              if (_absentDays.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final d in _absentDays)
+                    Text('${Fmt.date(d.$1)} ${Att.short(d.$2)}', style: TextStyle(color: attColor(d.$2), fontSize: 12, fontWeight: FontWeight.w700)),
+                ]),
+              ],
+            ]),
+          ),
           SectionTitle(Loc.t('Fee record', 'فیس کا ریکارڈ')),
           if (_ledger.isEmpty)
             PCard(child: Text(Loc.t('No challan or payment yet', 'ابھی کوئی چالان یا ادائیگی نہیں'), style: TextStyle(color: pal.muted)))

@@ -26,6 +26,11 @@ class Perm {
   static bool get canEditFees => canManage;
   static bool get canExpenses => canManage;
   static bool get canReports => canManage;
+  static bool get canStaff => canManage;
+  static bool get canSalary => canManage;
+  static bool get canExams => canManage;
+  static bool get canTimetable => canManage;
+  static bool get canNotices => canManage;
   static bool get canSeeAudit => Session.isAdmin;
 
   /// Central write gate used by GymDb and GymTx. UI visibility is not a security boundary.
@@ -50,8 +55,11 @@ class Perm {
     }
 
     // Reception: roz ka front desk kaam — student daakhla, fee wasooli, admission challan.
-    const receptionInsert = <String>{'students', 'payments', 'challans', 'challan_items'};
-    const receptionUpdate = <String>{'students'};
+    // Teacher / clerk: haazri, homework, marks, enquiry bhi.
+    const receptionInsert = <String>{
+      'students', 'payments', 'challans', 'challan_items', 'attendance', 'homework', 'marks', 'enquiries',
+    };
+    const receptionUpdate = <String>{'students', 'attendance', 'homework', 'marks', 'enquiries'};
 
     if (insert && receptionInsert.contains(table)) {
       if (table == 'payments' && (values['kind'] ?? 'payment') != 'payment') {

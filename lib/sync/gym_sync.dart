@@ -61,7 +61,7 @@ class GymSync {
 
   List<String> get _tablesForDevice {
     if (_isOwnerDevice || Session.deviceAccess == 'manager') return GymDb.syncTables;
-    const receptionRestricted = {'expenses'};
+    const receptionRestricted = {'expenses', 'salaries'};
     return GymDb.syncTables.where((table) => !receptionRestricted.contains(table)).toList();
   }
 

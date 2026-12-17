@@ -83,3 +83,10 @@ test('reception defaults safely when access field is missing', async () => {
   await assertSucceeds(getDoc(doc(db, 'gyms/SCH-A/students/student-1')));
   await assertFails(getDoc(doc(db, 'gyms/SCH-A/expenses/expense-1')));
 });
+
+test('teacher device may mark attendance but not read salaries', async () => {
+  const db = env.authenticatedContext('reception-device').firestore();
+  await assertSucceeds(setDoc(doc(db, 'gyms/SCH-A/attendance/att-1'), { id: 'att-1', student_id: 'student-1', status: 'P', deleted: 0 }));
+  await assertFails(getDoc(doc(db, 'gyms/SCH-A/salaries/sal-1')));
+  await assertFails(setDoc(doc(db, 'gyms/SCH-A/salaries/sal-2'), { id: 'sal-2', net: 1000, deleted: 0 }));
+});
