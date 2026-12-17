@@ -1,6 +1,6 @@
 # Hanna School — School Fee Management
 
-**Hanna Solutions** ka school fees software (Android + Windows PC). Hanna series ka matte black + gold design,
+**Hanna Solutions** ka school fees software (Android + Windows PC). Hanna series ka design (grey + gold),
 English / اردو, offline-first, aur **online sync (mobile + PC, kai devices)**. Base: Hanna Fitness ka dhancha
 (login, roles, license, backup, sync, update, PDF) — gym ke hisse hata kar school ke hisse lagaye gaye.
 
@@ -55,5 +55,6 @@ Firestore `gym_members/<Device ID>` mein `gym` = School Code (field ka naam `gym
 baqi par `access` = `manager` / `reception`.
 
 ## License key
-App code `hanna_school` hai. Key generator mein Hanna School (app = `hanna_school`) shamil karein; tab tak
-14 din ka trial chalta hai.
+App code `hanna_school`, apni alag key-pair. Keys **Hanna-School-License-Generator.html** se banti hain (offline,
+private key us file ke andar — woh file sirf owner ke paas, is repo mein KABHI nahi). Customer ki Device ID
+(Settings › License) + school ka naam + plan => key. Pehle 14 din ka trial.

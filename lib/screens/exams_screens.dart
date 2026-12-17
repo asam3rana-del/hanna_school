@@ -307,7 +307,7 @@ class _ExamScreenState extends State<ExamScreen> {
     if (cls == null) return;
     final att = await _attendance();
     final b = await PdfMore.resultCards(widget.exam, cls, [r], _subjects, attendance: att);
-    final ranked = _result.where((x) => x.hasMarks).length;
+    final ranked = _result.where((x) => x.complete).length;
     if (!mounted) return;
     final st = _students.where((s) => s.student.id == r.studentId).firstOrNull?.student;
     await showGymSheet<void>(
@@ -493,8 +493,12 @@ class _ExamScreenState extends State<ExamScreen> {
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(r.name, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
-                              Text(r.hasMarks ? '${Fmt.decimal(r.obtained)} / ${Fmt.decimal(r.total)}' : Loc.t('No marks', 'نمبر نہیں'),
-                                  style: TextStyle(color: pal.muted, fontSize: 12)),
+                              Text(
+                                  !r.hasMarks
+                                      ? Loc.t('No marks', 'نمبر نہیں')
+                                      : '${Fmt.decimal(r.obtained)} / ${Fmt.decimal(r.total)}'
+                                          '${r.missing > 0 ? Loc.t(' · ${r.missing} subject(s) missing', ' · ${r.missing} مضمون باقی') : ''}',
+                                  style: TextStyle(color: r.missing > 0 ? pal.amber : pal.muted, fontSize: 12)),
                             ]),
                           ),
                           if (r.hasMarks)

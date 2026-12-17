@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Hanna Fitness ka premium palette: matte black + champagne gold. Dark mode default hai.
+/// Hanna School ka palette: graphite / slate GREY + champagne gold (Hanna series accent). Dark mode default hai.
 @immutable
 class AppPalette {
   final Color bg; // screen background
@@ -56,18 +56,18 @@ class ThemeManager {
   static const _keyDarkMode = 'dark_mode';
 
   static const light = AppPalette(
-    bg: Color(0xFFF5F2EA),
+    bg: Color(0xFFE7E8EA),
     card: Color(0xFFFFFFFF),
-    cardAlt: Color(0xFFFAF7F0),
-    header: Color(0xFF15151A),
-    header2: Color(0xFF2A2720),
+    cardAlt: Color(0xFFF2F3F5),
+    header: Color(0xFF3B3F45),
+    header2: Color(0xFF5A5F66),
     gold: Color(0xFFB8912B),
     goldDark: Color(0xFF8F6F1C),
     goldSoft: Color(0xFFF4EBD3),
-    ink: Color(0xFF17161A),
-    muted: Color(0xFF6F6A5F),
-    border: Color(0xFFE6DFCF),
-    field: Color(0xFFF8F5EE),
+    ink: Color(0xFF1E2024),
+    muted: Color(0xFF6B7078),
+    border: Color(0xFFD5D8DC),
+    field: Color(0xFFF4F5F7),
     green: Color(0xFF16804B),
     greenSoft: Color(0xFFDDF3E6),
     red: Color(0xFFC6363C),
@@ -82,28 +82,28 @@ class ThemeManager {
   );
 
   static const dark = AppPalette(
-    bg: Color(0xFF0C0C0F),
-    card: Color(0xFF17171C),
-    cardAlt: Color(0xFF1E1E24),
-    header: Color(0xFF1B1A1F),
-    header2: Color(0xFF2B2619),
+    bg: Color(0xFF2A2C30),
+    card: Color(0xFF35383D),
+    cardAlt: Color(0xFF3E4147),
+    header: Color(0xFF45484E),
+    header2: Color(0xFF5B5F66),
     gold: Color(0xFFD9B45A),
     goldDark: Color(0xFFB8912B),
-    goldSoft: Color(0xFF332B17),
-    ink: Color(0xFFF3EFE4),
-    muted: Color(0xFF9D978A),
-    border: Color(0xFF2A2930),
-    field: Color(0xFF1E1E24),
+    goldSoft: Color(0xFF4A4330),
+    ink: Color(0xFFF1F2F4),
+    muted: Color(0xFFA8ADB4),
+    border: Color(0xFF4A4E55),
+    field: Color(0xFF3E4147),
     green: Color(0xFF4ADE80),
-    greenSoft: Color(0xFF143222),
+    greenSoft: Color(0xFF2A4536),
     red: Color(0xFFF87171),
-    redSoft: Color(0xFF3A1717),
+    redSoft: Color(0xFF4F2E30),
     amber: Color(0xFFFBBF24),
-    amberSoft: Color(0xFF3A2C0E),
+    amberSoft: Color(0xFF4D4128),
     blue: Color(0xFF7AA7FF),
-    blueSoft: Color(0xFF16233F),
+    blueSoft: Color(0xFF2E3A52),
     purple: Color(0xFFB794F6),
-    purpleSoft: Color(0xFF2A1F44),
+    purpleSoft: Color(0xFF3F3554),
     isDark: true,
   );
 

@@ -22,7 +22,7 @@ class GymDb {
   static final GymDb instance = GymDb._();
 
   static const fileName = 'hanna_school.db';
-  static const schemaVersion = 2; // v2: haazri, staff, tankhwah, exams, timetable, homework, enquiry, notice
+  static const schemaVersion = 3; // v2: haazri, staff, tankhwah, exams...; v3: tankhwah alag table (staff_pay)
 
   /// Cloud ke saath sync hone wali tables (is tarteeb mein push / pull).
   static const syncTables = <String>[
@@ -36,6 +36,7 @@ class GymDb {
     'expenses',
     'attendance',
     'staff',
+    'staff_pay',
     'staff_attendance',
     'salaries',
     'subjects',
@@ -101,6 +102,15 @@ class GymDb {
       onUpgrade: (db, oldV, newV) async {
         // Purana data kabhi na mitayein: sirf nayi tables (IF NOT EXISTS) aur naye columns (_addColumn).
         await createSchema(db);
+        if (oldV < 3) {
+          // v3: staff.salary -> staff_pay (taake teachers ke phone par tankhwahein na jayein).
+          final now = nowMs();
+          await db.execute(
+              'INSERT OR IGNORE INTO staff_pay (id, salary, created_at, updated_at, deleted, dirty) '
+              'SELECT id, salary, ?, ?, 0, 1 FROM staff WHERE salary > 0',
+              [now, now]);
+          await db.execute('UPDATE staff SET salary = 0, updated_at = ?, dirty = 1 WHERE salary != 0', [now]);
+        }
       },
     );
   }
@@ -179,6 +189,8 @@ class GymDb {
       'CREATE TABLE IF NOT EXISTS staff (id TEXT PRIMARY KEY, code TEXT, name TEXT NOT NULL, father_name TEXT, designation TEXT, '
           'subject TEXT, phone TEXT, cnic TEXT, address TEXT, qualification TEXT, join_date TEXT, salary REAL NOT NULL DEFAULT 0, '
           'class_id TEXT, status TEXT NOT NULL DEFAULT \'active\', left_on TEXT, notes TEXT, photo TEXT, $_sync)',
+      // Tankhwah ki raqam alag (teacher / reception devices par sync nahi hoti). id = staff ki id.
+      'CREATE TABLE IF NOT EXISTS staff_pay (id TEXT PRIMARY KEY, salary REAL NOT NULL DEFAULT 0, $_sync)',
       'CREATE TABLE IF NOT EXISTS staff_attendance (id TEXT PRIMARY KEY, staff_id TEXT NOT NULL, date TEXT NOT NULL, '
           'status TEXT NOT NULL DEFAULT \'P\', note TEXT, $_sync)',
       // Tankhwah (kind salary) ya peshgi (kind advance). net = basic + allowance - deduction - advance_cut.

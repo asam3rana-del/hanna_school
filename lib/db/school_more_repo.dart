@@ -21,6 +21,9 @@ class AttendanceRepo {
   AttendanceRepo._();
 
   /// Class ki aik din ki haazri: student_id -> status.
+  /// Har student + din ki pakki id: do devices aik hi class ki haazri lagayein to sync par aik hi line bane.
+  static String idFor(String studentId, String date) => 'att_${studentId}_$date';
+
   static Future<Map<String, String>> forClassDay(String classId, String date) async {
     final r = await _db.rows(
         'SELECT student_id, status FROM attendance WHERE deleted = 0 AND class_id = ? AND date = ? ORDER BY updated_at', [classId, date]);
@@ -36,7 +39,7 @@ class AttendanceRepo {
       for (final e in marks.entries) {
         final prev = byStudent[e.key];
         if (prev == null) {
-          await tx.insert('attendance', {'student_id': e.key, 'class_id': classId, 'date': date, 'status': e.value});
+          await tx.insert('attendance', {'id': idFor(e.key, date), 'student_id': e.key, 'class_id': classId, 'date': date, 'status': e.value});
         } else if (mStr(prev, 'status') != e.value) {
           await tx.update('attendance', mStr(prev, 'id'), {'status': e.value});
         }
@@ -46,8 +49,10 @@ class AttendanceRepo {
 
   /// Aik student ki [from]..[to] haazri.
   static Future<AttSummary> studentSummary(String studentId, String from, String to) async {
+    // Aik din ki do lines (purane sync se) ho to aakhri wali ginein.
     final r = await _db.rows(
-        'SELECT status FROM attendance WHERE deleted = 0 AND student_id = ? AND date >= ? AND date <= ?', [studentId, from, to]);
+        'SELECT status, MAX(updated_at) AS u FROM attendance WHERE deleted = 0 AND student_id = ? AND date >= ? AND date <= ? GROUP BY date',
+        [studentId, from, to]);
     var s = const AttSummary();
     for (final x in r) {
       s = s.add(mStr(x, 'status'));
@@ -58,7 +63,8 @@ class AttendanceRepo {
   /// Student ki haaliya ghair-haaziriyan (tareekh, status).
   static Future<List<(String, String)>> studentDays(String studentId, {int limit = 60}) async {
     final r = await _db.rows(
-        'SELECT date, status FROM attendance WHERE deleted = 0 AND student_id = ? ORDER BY date DESC LIMIT $limit', [studentId]);
+        'SELECT date, status, MAX(updated_at) AS u FROM attendance WHERE deleted = 0 AND student_id = ? GROUP BY date ORDER BY date DESC LIMIT $limit',
+        [studentId]);
     return [for (final x in r) (mStr(x, 'date'), mStr(x, 'status'))];
   }
 
@@ -66,7 +72,9 @@ class AttendanceRepo {
   static Future<Map<String, Map<String, String>>> classMonth(String classId, String ym) async {
     final (f, t) = monthRange(ym);
     final r = await _db.rows(
-        'SELECT student_id, date, status FROM attendance WHERE deleted = 0 AND class_id = ? AND date >= ? AND date <= ?', [classId, f, t]);
+        'SELECT student_id, date, status, MAX(updated_at) AS u FROM attendance WHERE deleted = 0 AND class_id = ? AND date >= ? AND date <= ? '
+        'GROUP BY student_id, date',
+        [classId, f, t]);
     final out = <String, Map<String, String>>{};
     for (final x in r) {
       (out[mStr(x, 'student_id')] ??= {})[mStr(x, 'date')] = mStr(x, 'status');
@@ -78,8 +86,9 @@ class AttendanceRepo {
   static Future<(int, int, int, int)> todayStats() async {
     final d = Fmt.todayYmd();
     final r = await _db.rows(
-        "SELECT a.status, COUNT(*) AS n FROM attendance a JOIN students s ON s.id = a.student_id AND s.deleted = 0 "
-        'WHERE a.deleted = 0 AND a.date = ? GROUP BY a.status',
+        'SELECT x.status, COUNT(*) AS n FROM (SELECT a.student_id, a.status, MAX(a.updated_at) AS u FROM attendance a '
+        'JOIN students s ON s.id = a.student_id AND s.deleted = 0 WHERE a.deleted = 0 AND a.date = ? GROUP BY a.student_id) x '
+        'GROUP BY x.status',
         [d]);
     var marked = 0, present = 0, absent = 0;
     for (final x in r) {
@@ -102,8 +111,11 @@ class AttendanceRepo {
 // =====================================================================================================
 
 const String _staffCols = 'st.id, st.code, st.name, st.father_name, st.designation, st.subject, st.phone, st.cnic, st.address, '
-    'st.qualification, st.join_date, st.salary, st.class_id, st.status, st.left_on, st.notes, '
+    'st.qualification, st.join_date, COALESCE(sp.salary, st.salary, 0) AS salary, st.class_id, st.status, st.left_on, st.notes, '
     'CASE WHEN st.photo IS NOT NULL AND length(st.photo) > 0 THEN 1 ELSE 0 END AS has_photo';
+
+/// Tankhwah alag table mein (teacher devices par sync nahi hoti).
+const String _staffFrom = 'staff st LEFT JOIN staff_pay sp ON sp.id = st.id AND sp.deleted = 0';
 
 class StaffRepo {
   StaffRepo._();
@@ -115,13 +127,13 @@ class StaffRepo {
 
   static Future<List<Staff>> all({String status = 'active'}) async {
     final r = await _db.rows(
-        'SELECT $_staffCols FROM staff st WHERE st.deleted = 0 ${status.isEmpty ? '' : 'AND st.status = ?'} ORDER BY st.name COLLATE NOCASE',
+        'SELECT $_staffCols FROM $_staffFrom WHERE st.deleted = 0 ${status.isEmpty ? '' : 'AND st.status = ?'} ORDER BY st.name COLLATE NOCASE',
         status.isEmpty ? const [] : [status]);
     return r.map(Staff.fromMap).toList();
   }
 
   static Future<Staff?> get(String id) async {
-    final r = await _db.rows('SELECT $_staffCols FROM staff st WHERE st.id = ? AND st.deleted = 0', [id]);
+    final r = await _db.rows('SELECT $_staffCols FROM $_staffFrom WHERE st.id = ? AND st.deleted = 0', [id]);
     return r.isEmpty ? null : Staff.fromMap(r.first);
   }
 
@@ -147,21 +159,37 @@ class StaffRepo {
     if (!s.salary.isFinite || s.salary < 0) throw ArgumentError('Salary cannot be negative');
   }
 
+  static Future<void> _setPay(GymTx tx, String staffId, double salary) async {
+    final old = await tx.rows('SELECT id FROM staff_pay WHERE id = ?', [staffId]);
+    if (old.isEmpty) {
+      await tx.insert('staff_pay', {'id': staffId, 'salary': salary});
+    } else {
+      await tx.update('staff_pay', staffId, {'salary': salary, 'deleted': 0});
+    }
+  }
+
   static Future<String> create(Staff s, {String? photo}) async {
     Perm.require(Perm.canStaff, 'staff');
     _validate(s);
-    final m = s.toMap();
+    final m = s.toMap()..['salary'] = 0;
     if (photo != null) m['photo'] = photo;
-    return _db.insert('staff', m);
+    return _db.atomic((tx) async {
+      final id = await tx.insert('staff', m);
+      if (Perm.canSalary) await _setPay(tx, id, s.salary);
+      return id;
+    });
   }
 
   static Future<void> save(Staff s, {String? photo, bool removePhoto = false}) async {
     Perm.require(Perm.canStaff, 'staff');
     _validate(s);
-    final m = s.toMap();
+    final m = s.toMap()..['salary'] = 0;
     if (photo != null) m['photo'] = photo;
     if (removePhoto) m['photo'] = '';
-    await _db.update('staff', s.id, m);
+    await _db.atomic((tx) async {
+      await tx.update('staff', s.id, m);
+      if (Perm.canSalary) await _setPay(tx, s.id, s.salary);
+    });
   }
 
   static Future<void> setStatus(String id, String status) async {
@@ -190,7 +218,7 @@ class StaffRepo {
       for (final e in marks.entries) {
         final prev = by[e.key];
         if (prev == null) {
-          await tx.insert('staff_attendance', {'staff_id': e.key, 'date': date, 'status': e.value});
+          await tx.insert('staff_attendance', {'id': 'satt_${e.key}_$date', 'staff_id': e.key, 'date': date, 'status': e.value});
         } else if (mStr(prev, 'status') != e.value) {
           await tx.update('staff_attendance', mStr(prev, 'id'), {'status': e.value});
         }
@@ -201,7 +229,8 @@ class StaffRepo {
   static Future<AttSummary> monthSummary(String staffId, String ym) async {
     final (f, t) = monthRange(ym);
     final r = await _db.rows(
-        'SELECT status FROM staff_attendance WHERE deleted = 0 AND staff_id = ? AND date >= ? AND date <= ?', [staffId, f, t]);
+        'SELECT status, MAX(updated_at) AS u FROM staff_attendance WHERE deleted = 0 AND staff_id = ? AND date >= ? AND date <= ? GROUP BY date',
+        [staffId, f, t]);
     var s = const AttSummary();
     for (final x in r) {
       s = s.add(mStr(x, 'status'));
@@ -474,6 +503,7 @@ class ExamRepo {
         }
         if (prev == null) {
           await tx.insert('marks', {
+            'id': 'mk_${examId}_${v.key}_${subject.id}',
             'exam_id': examId,
             'student_id': v.key,
             'subject_id': subject.id,
@@ -496,6 +526,12 @@ class ExamRepo {
     final subjects = await SubjectRepo.forClass(classId);
     final marks = await marksFor(examId);
     final subjectIds = subjects.map((e) => e.id).toSet();
+    final studentIds = students.map((e) => e.student.id).toSet();
+    // Is class mein jin subjects ke number lag chuke.
+    final used = <String>{
+      for (final e in marks.entries)
+        if (studentIds.contains(e.key)) ...e.value.keys.where(subjectIds.contains),
+    };
     final rows = <ResultRow>[];
     for (final s in students) {
       final m = Map<String, Mark>.fromEntries(
@@ -514,9 +550,11 @@ class ExamRepo {
         marks: m,
         obtained: ob,
         total: tot,
+        missing: m.isEmpty ? 0 : used.where((id) => !m.containsKey(id)).length,
       ));
     }
-    final ranked = rows.where((r) => r.hasMarks).toList()..sort((a, b) => b.pct.compareTo(a.pct));
+    // Position sirf unhein jin ke sab subjects ke number lag chuke.
+    final ranked = rows.where((r) => r.complete).toList()..sort((a, b) => b.pct.compareTo(a.pct));
     var pos = 0;
     double? last;
     for (var i = 0; i < ranked.length; i++) {
@@ -546,7 +584,7 @@ class ExamRepo {
     final me = rows.where((x) => x.studentId == s.id).firstOrNull;
     if (me == null) return null;
     final subjects = await SubjectRepo.forClass(s.classId!);
-    return (exam, me, subjects, rows.where((x) => x.hasMarks).length);
+    return (exam, me, subjects, rows.where((x) => x.complete).length);
   }
 }
 

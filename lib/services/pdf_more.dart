@@ -186,7 +186,9 @@ class PdfMore {
           child: pw.Container(
             padding: const pw.EdgeInsets.all(8),
             decoration: pw.BoxDecoration(border: pw.Border.all(color: r.passed ? PdfColors.green700 : PdfColors.red700, width: 1.2), borderRadius: pw.BorderRadius.circular(6)),
-            child: pw.Center(child: t(r.passed ? 'RESULT: PASS' : 'RESULT: FAIL', size: 12, bold: true, color: r.passed ? PdfColors.green800 : PdfColors.red800)),
+            child: pw.Center(
+                child: t(r.missing > 0 ? 'RESULT: INCOMPLETE' : (r.passed ? 'RESULT: PASS' : 'RESULT: FAIL'),
+                    size: 12, bold: true, color: r.missing > 0 ? PdfColors.orange800 : (r.passed ? PdfColors.green800 : PdfColors.red800))),
           ),
         ),
         if (att != null && att.days > 0) ...[
@@ -215,8 +217,9 @@ class PdfMore {
   static Future<Uint8List> resultCards(Exam exam, SchoolClass cls, List<ResultRow> rows, List<Subject> subjects,
       {Map<String, AttSummary> attendance = const {}}) {
     final withMarks = rows.where((r) => r.hasMarks).toList();
+    final ranked = rows.where((r) => r.complete).length;
     return _doc('Result cards ${exam.name}', a4,
-        () => [for (final r in withMarks) _resultCard(exam, cls.label, r, subjects, withMarks.length, attendance[r.studentId])]);
+        () => [for (final r in withMarks) _resultCard(exam, cls.label, r, subjects, ranked, attendance[r.studentId])]);
   }
 
   /// Poori class ka natija aik sheet par (landscape).

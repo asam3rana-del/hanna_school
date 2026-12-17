@@ -456,6 +456,15 @@ Future<void> showChallanActions(BuildContext context, Challan c) async {
             label: Loc.t('Send on WhatsApp', 'واٹس ایپ پر بھیجیں'),
             onTap: () => Messaging.whatsApp(ctx, student.phone, Messaging.challanText(c, items, previous: previous)),
           ),
+        if (Perm.canGenerateChallans)
+          _ActionButton(
+            icon: Icons.edit_outlined,
+            label: Loc.t('Edit amounts', 'رقم درست کریں'),
+            onTap: () async {
+              Navigator.pop(ctx);
+              await _editChallan(context, c, items);
+            },
+          ),
         if (Perm.canCancelChallan)
           _ActionButton(
             icon: Icons.block,
@@ -670,4 +679,54 @@ Future<void> sendDuesReminder(BuildContext context, StudentSummary s, {List<Stri
   if (!context.mounted) return;
   final phone = s.student.phone.isNotEmpty ? s.student.phone : s.student.phone2;
   await Messaging.whatsApp(context, phone, Messaging.reminderText(s, months: m));
+}
+
+Future<void> _editChallan(BuildContext context, Challan c, List<ChallanItem> items) async {
+  final ctl = {for (final i in items) i.id: TextEditingController(text: i.amount.toStringAsFixed(0))};
+  final disc = TextEditingController(text: c.discount > 0 ? c.discount.toStringAsFixed(0) : '');
+  final fine = TextEditingController(text: c.fine > 0 ? c.fine.toStringAsFixed(0) : '');
+  var due = Fmt.parseYmd(c.dueDate) ?? Fmt.today();
+  String? error;
+  await showGymSheet<void>(
+    context,
+    title: Loc.t('Edit ${c.challanNo}', '${c.challanNo} درست کریں'),
+    builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+      final gross = ctl.values.fold<double>(0, (a, t) => a + Fmt.toDouble(t.text));
+      final total = gross - Fmt.toDouble(disc.text) + Fmt.toDouble(fine.text);
+      Widget f(TextEditingController t, String label) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: TextField(
+              controller: t,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setS(() {}),
+              decoration: ThemeManager.field(label, prefixText: '${Fmt.currency} '),
+            ),
+          );
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('${c.studentName} · ${c.title}', style: TextStyle(color: pal.muted)),
+        const SizedBox(height: 10),
+        for (final i in items) f(ctl[i.id]!, i.head),
+        f(disc, Loc.t('Concession', 'رعایت')),
+        f(fine, Loc.t('Late fine', 'لیٹ جرمانہ')),
+        DateField(label: Loc.t('Due date', 'آخری تاریخ'), value: due, onChanged: (d) => setS(() => due = d)),
+        const SizedBox(height: 10),
+        Text(Loc.t('New total: ${Fmt.money(total)}', 'نیا کل: ${Fmt.money(total)}'),
+            textAlign: TextAlign.center, style: TextStyle(color: pal.gold, fontWeight: FontWeight.w900, fontSize: 18)),
+        if (error != null) Text(error!, style: TextStyle(color: pal.red)),
+        const SizedBox(height: 12),
+        GoldButton(
+          label: Loc.t('Save', 'محفوظ کریں'),
+          onPressed: () async {
+            try {
+              await ChallanRepo.editAmounts(c, {for (final e in ctl.entries) e.key: Fmt.toDouble(e.value.text)},
+                  discount: Fmt.toDouble(disc.text), fine: Fmt.toDouble(fine.text), dueDate: due);
+              if (ctx.mounted) Navigator.pop(ctx);
+            } catch (e) {
+              setS(() => error = _err(e));
+            }
+          },
+        ),
+      ]);
+    }),
+  );
 }

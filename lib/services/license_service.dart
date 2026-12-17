@@ -77,7 +77,8 @@ class LicenseService {
   LicenseService._();
 
   /// Hanna Solutions ki license PUBLIC key (private key sirf generator ke paas — app mein KABHI nahi).
-  static const publicKeyB64 = 'OWkO9TJt7GArA9anuC/4lYAC7n59ot1QNOTdfPdZlUs=';
+  /// Hanna School ki apni key-pair (generator: Hanna-School-License-Generator.html — sirf owner ke paas).
+  static const publicKeyB64 = 'NwsNNAueHfw83StMPqoOVghA1g62Ikhk8QWmvsP1VZ4=';
   static const appCode = 'hanna_school';
   static const keyPrefix = 'HF1';
   static const trialDays = 14;

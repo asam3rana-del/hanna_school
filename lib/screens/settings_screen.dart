@@ -11,10 +11,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_info.dart';
 import '../db/user_repository.dart';
 import '../services/app_lock.dart';
+import '../services/audit.dart';
 import '../services/backup_service.dart';
 import '../services/biometric.dart';
 import '../services/crash_handler.dart';
 import '../services/license_service.dart';
+import '../services/period_lock.dart';
 import '../services/photo_service.dart';
 import '../services/session.dart';
 import '../services/update_service.dart';
@@ -312,6 +314,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Pichle mahine tak kaghaz band (owner). Dobara kholna bhi yahin se.
+  Future<void> _closeMonth() async {
+    final now = Fmt.today();
+    final lastMonthEnd = DateTime.utc(now.year, now.month, 0);
+    final choice = await showGymSheet<String>(
+      context,
+      title: Loc.t('Close month', 'مہینہ بند کریں'),
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+          Loc.t('After closing, payments, challans and expenses up to that date cannot be added, changed or deleted on any device.',
+              'بند کرنے کے بعد اس تاریخ تک کی فیس، چالان اور خرچ کسی ڈیوائس پر شامل، تبدیل یا ختم نہیں ہوں گے۔'),
+          style: TextStyle(color: pal.muted),
+        ),
+        const SizedBox(height: 14),
+        GoldButton(
+          label: Loc.t('Close till ${Fmt.dateOf(lastMonthEnd)}', '${Fmt.dateOf(lastMonthEnd)} تک بند کریں'),
+          icon: Icons.lock_outline,
+          onPressed: () => Navigator.pop(ctx, Fmt.ymd(lastMonthEnd)),
+        ),
+        if (PeriodLock.isLocked) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.pop(ctx, ''),
+            icon: Icon(Icons.lock_open, color: pal.red),
+            label: Text(Loc.t('Reopen all months', 'سب مہینے دوبارہ کھولیں'), style: TextStyle(color: pal.red)),
+          ),
+        ],
+      ]),
+    );
+    if (choice == null) return;
+    await GymSettings.set(PeriodLock.settingKey, choice);
+    await Audit.log('books_lock', entity: 'settings', summary: choice.isEmpty ? 'reopened' : 'closed till $choice');
+    if (mounted) setState(() {});
+  }
+
   Widget _tile(IconData icon, String title, String subtitle, {VoidCallback? onTap, Widget? trailing, Color? color}) => ListTile(
         leading: Container(
           padding: const EdgeInsets.all(8),
@@ -412,6 +449,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: canEdit
                         ? () => _editText('receipt_note', Loc.t('Receipt footer', 'رسید کا آخری پیغام'), GymSettings.receiptNote, lines: 2)
                         : null),
+                if (Session.isAdmin)
+                  _tile(Icons.lock_clock_outlined, Loc.t('Close month (lock books)', 'مہینہ بند کریں (کھاتہ لاک)'),
+                      PeriodLock.isLocked
+                          ? Loc.t('Locked till ${Fmt.date(PeriodLock.lockedUntil)} — old fee / expense entries cannot change',
+                              '${Fmt.date(PeriodLock.lockedUntil)} تک بند — پرانی فیس / خرچ نہیں بدلے گا')
+                          : Loc.t('Open — tap to lock a finished month', 'کھلا — ختم شدہ مہینہ بند کرنے کے لیے دبائیں'),
+                      onTap: _closeMonth),
               ]),
             ),
             SectionTitle(Loc.t('App', 'ایپ')),

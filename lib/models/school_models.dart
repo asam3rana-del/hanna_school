@@ -267,6 +267,8 @@ class ResultRow {
   final Map<String, Mark> marks; // subject_id -> mark
   final double obtained;
   final double total;
+  /// Kitne subjects ke number baqi (jo class ke doosre bachchon ke lag chuke).
+  final int missing;
   int position;
 
   ResultRow({
@@ -278,15 +280,17 @@ class ResultRow {
     required this.marks,
     required this.obtained,
     required this.total,
+    this.missing = 0,
     this.position = 0,
   });
 
   double get pct => total <= 0 ? 0 : obtained * 100 / total;
   String get grade => Grades.of(pct);
   bool get hasMarks => marks.isNotEmpty;
+  bool get complete => hasMarks && missing == 0;
 
-  /// Kisi bhi subject mein 33% se kam = fail.
-  bool get passed => hasMarks && marks.values.every((m) => !m.absent && (m.total <= 0 || m.obtained * 100 / m.total >= Grades.passPct));
+  /// Kisi bhi subject mein 33% se kam ya ghair-haazir = fail. Number poore na hon to pass nahi.
+  bool get passed => complete && marks.values.every((m) => !m.absent && (m.total <= 0 || m.obtained * 100 / m.total >= Grades.passPct));
 }
 
 class Grades {

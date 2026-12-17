@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hanna_school/services/license_service.dart';
 
 // Test keys: device 'HF-TEST-ONLY' — 'O' Device ID ke huroof mein nahi, is liye kisi asli device par nahi chalti.
+const _schoolKey = 'HF1.eyJ2IjoxLCJhcHAiOiJoYW5uYV9zY2hvb2wiLCJkZXYiOiJIRi1URVNULU9OTFkiLCJneW0iOiJUZXN0IFNjaG9vbCIsInBsYW4iOiJ5ZWFybHkiLCJleHAiOiIyMDk5LTEyLTMxIiwiaXNzIjoiMjAyNi0xMi0xNyJ9.ZTBdQsr51rotrsQufSRY8WPF2EQsz97ZPrx6vh4lYIrbEH6Y9Dfr-a4vWaPQoC-qWW0DWubFNF7ej7h-MQvoCA';
 const _fitnessKey = 'HF1.eyJ2IjoxLCJhcHAiOiJoYW5uYV9maXRuZXNzIiwiZGV2IjoiSEYtVEVTVC1PTkxZIiwiZ3ltIjoiVGVzdCBHeW0iLCJwbGFuIjoieWVhcmx5IiwiZXhwIjoiMjA5OS0xMi0zMSIsImlzcyI6IjIwMjYtMTEtMjMifQ.bOqJrzrO7Wx2T1hkFfPbmIFWdqRcMT0kfeW8WCHpmxPIp3wKd2eH2DAKGPUcXJ_V2jjGq_5gRRHFTn5ozt_1DA';
 const _otherApp = 'HF1.eyJ2IjoxLCJhcHAiOiJoYW5uYV9wb3MiLCJkZXYiOiJIRi1URVNULU9OTFkiLCJneW0iOiJUZXN0IEd5bSIsInBsYW4iOiJ5ZWFybHkiLCJleHAiOiIyMDk5LTEyLTMxIiwiaXNzIjoiMjAyNi0xMS0yMyJ9.RKuY2WNJkjJSNgXmDzVFl-4xa8uUoMKK4EP9LOUIm9nGoEKQdnD-LPwuopXsLcyLXbgNlKIJpxn2qJ3GqVXhBQ';
 
@@ -10,6 +11,20 @@ LicensePayload _p(String plan, String exp) =>
     LicensePayload(app: 'hanna_school', device: '*', gym: 'G', plan: plan, expiry: exp, issued: '2026-01-01');
 
 void main() {
+  test('a key from the Hanna School generator verifies (and only on its device)', () async {
+    LicenseService.deviceId = 'HF-TEST-ONLY';
+    final p = await LicenseService.verify(_schoolKey);
+    expect(p, isNotNull);
+    expect(p!.app, 'hanna_school');
+    expect(p.gym, 'Test School');
+    expect(p.plan, 'yearly');
+    LicenseService.deviceId = 'HF-OTHR-DEVC';
+    expect(await LicenseService.verify(_schoolKey), isNull);
+    LicenseService.deviceId = 'HF-TEST-ONLY';
+    final parts = _schoolKey.split('.');
+    expect(await LicenseService.verify('${parts[0]}.${parts[1]}.${parts[2].substring(1)}A'), isNull);
+  });
+
   test('keys of other Hanna apps are rejected', () async {
     LicenseService.deviceId = 'HF-TEST-ONLY';
     expect(LicenseService.appCode, 'hanna_school');

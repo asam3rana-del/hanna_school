@@ -416,11 +416,13 @@ class ChallanRepo {
     double discount = 0,
     double fine = 0,
     String note = '',
+    String? id,
   }) async {
     final lines = items.where((e) => e.$2.abs() > 0.004).toList();
     final gross = lines.fold<double>(0, (a, e) => a + e.$2);
     final disc = discount.clamp(0, gross < 0 ? 0 : gross).toDouble();
-    final id = await tx.insert('challans', {
+    final chId = await tx.insert('challans', {
+      if (id != null) 'id': id,
       'student_id': studentId,
       'class_id': classId,
       'kind': kind,
@@ -435,11 +437,14 @@ class ChallanRepo {
       'note': note,
       'status': 'active',
     });
-    for (final l in lines) {
-      await tx.insert('challan_items', {'challan_id': id, 'head': l.$1, 'amount': l.$2});
+    for (var i = 0; i < lines.length; i++) {
+      final l = lines[i];
+      await tx.insert('challan_items', {if (id != null) 'id': '${chId}_$i', 'challan_id': chId, 'head': l.$1, 'amount': l.$2});
     }
-    return id;
+    return chId;
   }
+
+  static String monthlyId(String studentId, String ym) => 'chm_${studentId}_$ym';
 
   static Future<Challan?> get(String id) async {
     final r = await _db.rows('$_join AND ch.id = ?', [id]);
@@ -556,7 +561,11 @@ class ChallanRepo {
       for (var i = 0; i < plan.length; i++) {
         final p = plan[i];
         if (again.contains(p.student.id)) continue;
+        // Pakki id: do devices sync se pehle isi mahine ke challan banayein to bhi aik hi challan bane (double fee nahi).
+        final fixed = monthlyId(p.student.id, ym);
+        final used = await tx.rows('SELECT id FROM challans WHERE id = ?', [fixed]);
         await _insert(tx,
+            id: used.isEmpty ? fixed : null,
             studentId: p.student.id,
             classId: p.cls.id,
             kind: 'monthly',
@@ -644,6 +653,36 @@ class ChallanRepo {
     await _db.update('challans', id, {'status': 'cancelled', 'note': reason.isEmpty ? c.note : '${c.note} [Cancelled: $reason]'.trim()});
     await Audit.log('challan_cancel', entity: 'challans', entityId: id,
         summary: '${c.challanNo} · ${c.studentCode} ${c.studentName} · ${c.title}', amount: c.total);
+  }
+
+  /// Ghalat challan ki raqam theek karna (manager): lines, chhoot, jurmana, due date.
+  static Future<void> editAmounts(Challan c, Map<String, double> itemAmounts,
+      {required double discount, required double fine, DateTime? dueDate}) async {
+    Perm.require(Perm.canGenerateChallans, 'edit challan');
+    if (c.cancelled) throw ArgumentError('Challan is cancelled');
+    for (final v in [...itemAmounts.values, discount, fine]) {
+      if (!v.isFinite || v < 0) throw ArgumentError('Amounts cannot be negative');
+    }
+    await _db.atomic((tx) async {
+      final items = await tx.rows('SELECT id, amount FROM challan_items WHERE challan_id = ? AND deleted = 0', [c.id]);
+      var gross = 0.0;
+      for (final it in items) {
+        final id = mStr(it, 'id');
+        final a = itemAmounts[id] ?? mDbl(it, 'amount');
+        gross += a;
+        if ((a - mDbl(it, 'amount')).abs() > 0.004) await tx.update('challan_items', id, {'amount': a});
+      }
+      final disc = discount > gross ? gross : discount;
+      await tx.update('challans', c.id, {
+        'gross': gross,
+        'discount': disc,
+        'fine': fine,
+        'total': gross - disc + fine,
+        if (dueDate != null) 'due_date': Fmt.ymd(dueDate),
+      });
+    });
+    await Audit.log('challan_edit', entity: 'challans', entityId: c.id,
+        summary: '${c.challanNo} · ${c.studentCode} ${c.studentName} · ${Fmt.money(c.total)} →', amount: c.total);
   }
 
   /// Due date guzar gayi aur baqaya hai => late fine (har challan par ek dafa). Wapas: kitno par laga.
@@ -935,7 +974,7 @@ class ReportRepo {
         'SELECT s.id, '
         "(SELECT COALESCE(SUM(ch.total), 0) FROM challans ch WHERE ch.student_id = s.id AND $_liveCh) - "
         '(SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.student_id = s.id AND p.deleted = 0) AS bal '
-        'FROM students s WHERE s.deleted = 0');
+        "FROM students s WHERE s.deleted = 0 AND s.status = 'active'");
     var dues = 0.0;
     var defaulters = 0;
     for (final r in bal) {
