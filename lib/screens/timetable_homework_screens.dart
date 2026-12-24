@@ -282,7 +282,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> with AutoRefresh {
     if (classId == null) return;
     final subject = TextEditingController(text: h?.subject ?? '');
     final body = TextEditingController(text: h?.body ?? '');
-    var subjects = (await SubjectRepo.forClass(classId!)).map((e) => e.name).toList();
+    var subjects = (await SubjectRepo.forClass(classId)).map((e) => e.name).toList();
     String? error;
     if (!mounted) return;
     await showGymSheet<void>(

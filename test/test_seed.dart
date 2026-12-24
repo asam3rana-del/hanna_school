@@ -89,7 +89,7 @@ Future<Seed> seedSchool() async {
   s.examId = await ExamRepo.save(const Exam(id: '', name: 'Mid Term', session: '2026-27', startDate: '2026-10-01'));
   for (final sub in subs) {
     await ExamRepo.saveMarks(s.examId, sub, {
-      for (var i = 0; i < studs.length; i++) studs[i].student.id: (i == 3 ? null : (40.0 + (i * 7 + sub.name.length * 3) % 60), i == 4 && sub.name == 'Urdu'),
+      for (var i = 0; i < studs.length; i++) studs[i].student.id: (i == 3 && sub.id == subs.first.id ? null : (40.0 + (i * 7 + sub.name.length * 3) % 60), i == 4 && sub.name == 'Urdu'),
     });
   }
   await TimetableRepo.setSlot(classId: s.classId, day: 1, period: 1, subject: 'English', teacherId: s.staffId, startTime: '8:00', endTime: '8:40', allDays: true);

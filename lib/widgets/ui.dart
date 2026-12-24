@@ -99,8 +99,9 @@ class PCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = color ?? pal.card;
-    final box = Container(
-      padding: padding,
+    // Andar apna (transparent) Material: card ke rang ke upar ListTile / InkWell ki tap-lehar nazar aaye.
+    final inner = Padding(padding: padding, child: child);
+    return Container(
       decoration: BoxDecoration(
         color: base,
         // Dark mein upar se halki roshni — card "uthe hue" lagte hain (premium depth).
@@ -121,12 +122,10 @@ class PCard extends StatelessWidget {
           ),
         ],
       ),
-      child: child,
-    );
-    if (onTap == null) return box;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(borderRadius: BorderRadius.circular(18), onTap: onTap, child: box),
+      child: Material(
+        type: MaterialType.transparency,
+        child: onTap == null ? inner : InkWell(borderRadius: BorderRadius.circular(18), onTap: onTap, child: inner),
+      ),
     );
   }
 }
