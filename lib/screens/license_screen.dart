@@ -41,8 +41,9 @@ import 'login_screen.dart';
     LicenseKind.trial => (
         pal.blue,
         Icons.hourglass_bottom,
-        Loc.t('Free trial · ${d + 1} days left', 'مفت ٹرائل · ${d + 1} دن باقی'),
-        Loc.t('Activate a license to keep using Hanna School', 'استعمال جاری رکھنے کے لیے لائسنس لگائیں'),
+        Loc.t('Free demo · up to ${LicenseService.demoStudentLimit} students', 'مفت ڈیمو · ${LicenseService.demoStudentLimit} طلبہ تک'),
+        Loc.t('All features work. Activate a license for unlimited students (14-day trial key available).',
+            'سب فیچر چلتے ہیں۔ زیادہ طلبہ کے لیے لائسنس لگائیں (14 دن کی ٹرائل کی بھی ملتی ہے)۔'),
       ),
     LicenseKind.expired => (
         pal.red,

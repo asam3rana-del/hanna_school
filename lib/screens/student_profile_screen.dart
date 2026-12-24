@@ -94,7 +94,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> with AutoRe
           await StudentRepo.delete(s.student.id);
           if (mounted) Navigator.pop(context);
         } catch (e) {
-          if (mounted) toast(context, '$e');
+          if (mounted) toast(context, e is ArgumentError ? '${e.message}' : '$e');
         }
         break;
     }

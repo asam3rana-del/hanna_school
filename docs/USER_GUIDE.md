@@ -3,7 +3,7 @@
 Hanna Solutions · WhatsApp 0300-6296815
 
 ## 1. Pehli dafa (10 minute)
-1. App kholein > **school ka naam** aur **owner ka username / password** banayein. 14 din ka trial shuru.
+1. App kholein > **school ka naam** aur **owner ka username / password** banayein. Bina license **muft demo** chalta hai (sab features, 30 students tak).
 2. **Settings > School profile:** naam, phone, pata, tagline. **Watermark** mein school ka logo — yahi logo
    challan, result card, certificate aur ID card par aata hai.
 3. **Settings > Fee & challan:** fee ki aakhri tareekh (maslan har mahine ki 10), late fine, bhai-behan
@@ -61,7 +61,7 @@ leaving certificate. Poori class ke ID cards: More > ID cards.
 - Kai devices (office PC + principal ka phone): **Settings > Cloud sync** (docs/CLOUD_SYNC_SETUP.md).
 
 ## 8. License
-**Settings > License:** Device ID Hanna Solutions ko bhejein > key aayegi > paste > Activate.
+**Settings > License:** Device ID Hanna Solutions ko bhejein > key aayegi > paste > Activate. (14 din ka muft trial bhi key se milta hai.) Device ID phone format / app reinstall ke baad bhi wahi rehti hai.
 
 ## 9. Masla ho to
 - Ghalat raseed: Fees > raseed par tap > Delete (sirf aaj ki, manager) ya Refund.

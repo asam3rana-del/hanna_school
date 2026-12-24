@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart' as hash;
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/fmt.dart';
@@ -96,12 +99,56 @@ class LicenseService {
   static String deviceId = '';
   static Timer? _timer;
 
+  /// Bina key: muft DEMO — sab features, magar zyada se zyada itne active students. (Waqt ki hadd nahi, is liye
+  /// "clear data" se kuch nahi milta.) 14 din ka poora trial = generator se "trial" plan ki key.
+  static const demoStudentLimit = 30;
+
+  static bool get isDemo => status.value.plan == 'demo';
+
+  /// Phone / PC ki pakki pehchan (Android ID, Windows MachineGuid, Linux machine-id). Reinstall par wahi.
+  static Future<String> _hardwareId() async {
+    try {
+      if (kIsWeb) return '';
+      if (Platform.isAndroid) {
+        return (await const MethodChannel('hanna/device').invokeMethod<String>('androidId')) ?? '';
+      }
+      if (Platform.isWindows) {
+        final r = await Process.run('reg', ['query', r'HKLM\SOFTWARE\Microsoft\Cryptography', '/v', 'MachineGuid']);
+        final m = RegExp(r'MachineGuid\s+REG_SZ\s+([0-9A-Fa-f-]+)').firstMatch('${r.stdout}');
+        return m?.group(1) ?? '';
+      }
+      if (Platform.isLinux) {
+        for (final f in ['/etc/machine-id', '/var/lib/dbus/machine-id']) {
+          final file = File(f);
+          if (await file.exists()) return (await file.readAsString()).trim();
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  /// Hardware ID se HF-XXXX-XXXX (har app ki alag).
+  static String idFromHardware(String hw) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final d = hash.sha256.convert(utf8.encode('$appCode|${hw.trim().toLowerCase()}')).bytes;
+    String part(int o) => List.generate(4, (i) => chars[d[o + i] % chars.length]).join();
+    return 'HF-${part(0)}-${part(4)}';
+  }
+
   /// App start par (main). Har ghante dobara hisaab (raat 12 baje ke baad bhi sahi rahe).
   static Future<void> init() async {
     final p = await SharedPreferences.getInstance();
     var id = p.getString(_kDevice) ?? '';
-    if (id.isEmpty) {
-      id = _newDeviceId();
+    // Jis device par key lag chuki, us ki ID na badlo. Warna hardware se pakki ID.
+    final hasKey = (p.getString(_kKey) ?? '').isNotEmpty;
+    if (id.isEmpty || !hasKey) {
+      final hw = await _hardwareId();
+      final fixed = hw.length >= 6 ? idFromHardware(hw) : '';
+      if (fixed.isNotEmpty) {
+        id = fixed;
+      } else if (id.isEmpty) {
+        id = _newDeviceId();
+      }
       await p.setString(_kDevice, id);
     }
     deviceId = id;
@@ -142,8 +189,7 @@ class LicenseService {
         return s;
       }
     }
-    final start = Fmt.parseYmd(p.getString(_kTrial)) ?? Fmt.today();
-    final s = trialStatus(start, Fmt.today());
+    const s = LicenseStatus(kind: LicenseKind.trial, plan: 'demo');
     status.value = s;
     return s;
   }
@@ -242,6 +288,8 @@ class LicenseService {
         'half_yearly' => '6 Months',
         'yearly' => 'Yearly',
         'lifetime' => 'Lifetime',
+        'trial' => '14-day trial',
+        'demo' => 'Free demo',
         _ => 'Free trial',
       };
 }

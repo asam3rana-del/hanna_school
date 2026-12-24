@@ -208,4 +208,44 @@ void main() {
     final again = await StudentImport.plan(csv);
     expect(again.newClasses, isEmpty);
   });
+
+  test('student with payments cannot be deleted; without payments can', () async {
+    final paid = await newStudent('Paid Boy');
+    await ChallanRepo.createSingle(student: paid, kind: 'charge', items: [('Books', 500)]);
+    await PaymentRepo.create(studentId: paid.id, amount: 500, method: 'Cash');
+    await expectLater(StudentRepo.delete(paid.id), throwsArgumentError);
+    final wrong = await newStudent('Wrong Entry');
+    await StudentRepo.delete(wrong.id);
+    expect(await StudentRepo.get(wrong.id), isNull);
+  });
+
+  test('duplicate admission numbers (from two devices) are found and fixed', () async {
+    final a = await newStudent('Dup One');
+    // Doosre device ne wahi number diya (sync se aaya).
+    await GymDb.instance.insert('students', {'code': a.code, 'name': 'Dup Two', 'class_id': classId, 'status': 'active'});
+    expect((await StudentRepo.duplicateCodes()).containsKey(a.code.toUpperCase()), isTrue);
+    final n = await StudentRepo.fixDuplicateCodes();
+    expect(n, 1);
+    expect(await StudentRepo.duplicateCodes(), isEmpty);
+    expect((await StudentRepo.get(a.id))!.code, a.code); // pehla wala apna number rakhta hai
+  });
+
+  test('old balance is paid first (FIFO), even with a backdated monthly challan', () async {
+    final code = await StudentRepo.nextCode();
+    final id = await StudentRepo.create(Student(id: '', code: code, name: 'Old Dues', classId: classId, admissionDate: Fmt.todayYmd()),
+        openingDues: 1000);
+    await ChallanRepo.generateMonthly(ym: '2026-06', classIds: {classId}, issueDate: DateTime.utc(2026, 6, 1), dueDate: DateTime.utc(2026, 6, 10));
+    await PaymentRepo.create(studentId: id, amount: 1000, method: 'Cash');
+    final unpaid = await StudentRepo.unpaidChallans(id);
+    expect(unpaid.single.$1.month, '2026-06');
+  });
+
+  test('import skips students already in the app and repeats in the file', () async {
+    final csv = Csv.parse('name,father_name,class\nRepeat Kid,Abbu,Class 1\nRepeat Kid,Abbu,Class 1\n');
+    final first = await StudentImport.plan(csv);
+    expect(first.okCount, 1);
+    await StudentImport.run(first);
+    final second = await StudentImport.plan(Csv.parse('name,father_name,class\nRepeat Kid,Abbu,Class 1\n'));
+    expect(second.okCount, 0);
+  });
 }

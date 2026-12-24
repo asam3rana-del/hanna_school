@@ -57,4 +57,4 @@ baqi par `access` = `manager` / `reception`.
 ## License key
 App code `hanna_school`, apni alag key-pair. Keys **Hanna-School-License-Generator.html** se banti hain (offline,
 private key us file ke andar — woh file sirf owner ke paas, is repo mein KABHI nahi). Customer ki Device ID
-(Settings › License) + school ka naam + plan => key. Pehle 14 din ka trial.
+(Settings › License) + school ka naam + plan => key. Bina key muft demo (30 students); 14 din ka poora trial = generator ka "trial" plan. Device ID hardware (Android ID / Windows MachineGuid) se — reinstall ya clear data par nahi badalti.

@@ -202,6 +202,12 @@ class StudentImport {
     final prefix = (await StudentRepo.nextCode()).split('-').first;
     final newClasses = <String>{};
     final rows = <ImportRow>[];
+    // Duplicate pakarna: naam + walid + class (app mein pehle se, ya isi file mein dobara).
+    String person(String n, String f, String c) => '${_norm(n)}|${_norm(f)}|${_norm(c)}';
+    final existing = <String, String>{
+      for (final x in await StudentRepo.summaries(status: '')) person(x.student.name, x.student.fatherName, x.className): x.student.code,
+    };
+    final inFile = <String, int>{};
     for (var i = 1; i < csv.length; i++) {
       final r = csv[i];
       String v(String k) {
@@ -238,6 +244,16 @@ class StudentImport {
       final gender = g.startsWith('f') || g == 'girl' || g == 'larki' ? 'female' : (g.isEmpty ? '' : 'male');
       final dues = _num(v('previous_dues'));
       if (dues < 0) errors.add('previous dues cannot be negative');
+      if (name.isNotEmpty && cName.isNotEmpty) {
+        final pk = person(name, v('father_name'), cls?.label ?? label);
+        if (existing.containsKey(pk)) {
+          errors.add('already in the app (${existing[pk]}) — skipped');
+        } else if (inFile.containsKey(pk)) {
+          errors.add('same student again (line ${inFile[pk]}) — skipped');
+        } else {
+          inFile[pk] = i + 1;
+        }
+      }
       rows.add(ImportRow(
         i + 1,
         Student(
@@ -272,6 +288,7 @@ class StudentImport {
     Perm.require(Perm.canManage, 'import students');
     final good = plan.rows.where((r) => r.ok).toList();
     if (good.isEmpty) return 0;
+    await StudentRepo.checkDemoLimit(good.length);
     // Nayi classes pehle.
     final created = <String, String>{}; // label -> id
     final existing = await ClassRepo.all();

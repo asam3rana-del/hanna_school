@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 import '../services/audit.dart';
+import '../services/license_service.dart';
 import '../services/perm.dart';
 import '../services/session.dart';
 import '../sync/device_tag.dart';
@@ -233,6 +234,7 @@ class StudentRepo {
   /// [openingDues] > 0 => purana baqaya (pichle software / register se).
   static Future<String> create(Student s, {String? photo, double admissionCharge = 0, double openingDues = 0}) async {
     _validate(s);
+    await checkDemoLimit(1);
     if (await codeTaken(s.code)) throw ArgumentError('Admission no ${s.code} is already used');
     final map = s.toMap();
     if (photo != null) map['photo'] = photo;
@@ -270,6 +272,16 @@ class StudentRepo {
     return id;
   }
 
+  /// Muft demo mein [adding] naye students ki gunjaish hai? Warna saaf paigham.
+  static Future<void> checkDemoLimit(int adding) async {
+    if (!LicenseService.isDemo) return;
+    final n = await _db.count("SELECT COUNT(*) FROM students WHERE deleted = 0 AND status = 'active'");
+    if (n + adding > LicenseService.demoStudentLimit) {
+      throw ArgumentError('Free demo allows ${LicenseService.demoStudentLimit} students (now $n). '
+          'Activate a license (Settings › License) for unlimited students.');
+    }
+  }
+
   static Future<void> save(Student s) async {
     _validate(s);
     if (await codeTaken(s.code, exceptId: s.id)) throw ArgumentError('Admission no ${s.code} is already used');
@@ -293,9 +305,40 @@ class StudentRepo {
     }
   }
 
-  /// Student + us ke challans / payments (soft delete). Behtar: "Left" mark karein (hisaab rehta hai).
+  /// Do devices par aik hi admission no (sync ke baad): code -> kitne students.
+  static Future<Map<String, int>> duplicateCodes() async {
+    final r = await _db.rows(
+        'SELECT UPPER(code) AS c, COUNT(*) AS n FROM students WHERE deleted = 0 AND code IS NOT NULL AND code != \'\' '
+        'GROUP BY UPPER(code) HAVING COUNT(*) > 1');
+    return {for (final x in r) mStr(x, 'c'): mInt(x, 'n')};
+  }
+
+  /// Duplicate admission no theek: sab se purana (pehle bana) wahi rakhta hai, baqi ko naya number. Wapas: kitne badle.
+  static Future<int> fixDuplicateCodes() async {
+    Perm.require(Perm.canManage, 'fix admission numbers');
+    final dups = await duplicateCodes();
+    var changed = 0;
+    for (final code in dups.keys) {
+      final rows = await _db.rows(
+          'SELECT id, name FROM students WHERE deleted = 0 AND UPPER(code) = ? ORDER BY created_at, id', [code]);
+      for (final r in rows.skip(1)) {
+        final next = await nextCode();
+        await _db.update('students', mStr(r, 'id'), {'code': next});
+        await Audit.log('student_code', entity: 'students', entityId: mStr(r, 'id'), summary: '${mStr(r, 'name')}: $code → $next');
+        changed++;
+      }
+    }
+    return changed;
+  }
+
+  /// Sirf ghalat entry ke liye. Jis ki fee aa chuki ho usay delete nahi — "Left" karein (purani reports na badlein).
   static Future<void> delete(String id) async {
     Perm.require(Perm.canDeleteStudent, 'delete student');
+    final paid = await _db.count('SELECT COUNT(*) FROM payments WHERE student_id = ? AND deleted = 0', [id]);
+    if (paid > 0) {
+      throw ArgumentError('This student has $paid payment(s) in the record, so cannot be deleted '
+          '(old fee reports would change). Use "Mark as left" instead.');
+    }
     final s = await get(id);
     await _db.atomic((tx) async {
       final chs = await tx.rows('SELECT id FROM challans WHERE student_id = ? AND deleted = 0', [id]);
@@ -360,6 +403,9 @@ class StudentRepo {
   static Future<List<(Challan, double)>> unpaidChallans(String studentId) async {
     final chs = (await ChallanRepo.forStudent(studentId)).where((c) => !c.cancelled).toList()
       ..sort((a, b) {
+        // Purana baqaya (opening) hamesha sab se pehle ada hota hai.
+        final o = (a.kind == 'opening' ? 0 : 1) - (b.kind == 'opening' ? 0 : 1);
+        if (o != 0) return o;
         final d = a.issueDate.compareTo(b.issueDate);
         return d != 0 ? d : a.month.compareTo(b.month);
       });
@@ -721,7 +767,9 @@ class PaymentRepo {
 
   static const _join = 'SELECT p.*, s.name AS student_name, s.code AS student_code, s.father_name, '
       '$_classLabel AS class_label FROM payments p LEFT JOIN students s ON s.id = p.student_id '
-      'LEFT JOIN classes c ON c.id = s.class_id WHERE p.deleted = 0';
+      // Class: jis challan ki fee thi us ki class (promote ke baad bhi purani wasooli purani class mein).
+      'LEFT JOIN classes c ON c.id = COALESCE((SELECT ch.class_id FROM challans ch WHERE ch.id = p.challan_id), s.class_id) '
+      'WHERE p.deleted = 0';
 
   /// Har device ka apna silsila: R-7F3A-0001.
   static Future<String> nextReceiptNo() async {
@@ -1016,7 +1064,7 @@ class ReportRepo {
       final r = await _db.rows(
           'SELECT student_id, kind, month, note, total, issue_date FROM challans '
           "WHERE deleted = 0 AND status != 'cancelled' AND student_id IN (${List.filled(chunk.length, '?').join(',')}) "
-          'ORDER BY issue_date, month',
+          "ORDER BY CASE WHEN kind = 'opening' THEN 0 ELSE 1 END, issue_date, month",
           chunk);
       for (final row in r) {
         (byStudent[mStr(row, 'student_id')] ??= []).add(row);

@@ -64,12 +64,24 @@ class _ChallansScreenState extends State<ChallansScreen> with AutoRefresh {
     if (list.isEmpty) return;
     setState(() => _busy = true);
     try {
-      final data = <(Challan, List<ChallanItem>, double)>[];
-      for (final c in list) {
-        data.add(await PdfService.challanData(c));
+      // Sasta phone 500 page aik saath nahi sambhalta — 100 100 ke hisson mein.
+      const part = 100;
+      final parts = (list.length / part).ceil();
+      for (var i = 0; i < list.length; i += part) {
+        final chunk = list.sublist(i, i + part > list.length ? list.length : i + part);
+        final data = <(Challan, List<ChallanItem>, double)>[];
+        for (final c in chunk) {
+          data.add(await PdfService.challanData(c));
+        }
+        final b = await PdfService.challans(data);
+        final n = i ~/ part + 1;
+        await PdfService.printPdf(b, 'Challans ${Challan.monthLabel(_ym)}${parts > 1 ? ' ($n of $parts)' : ''}');
+        if (parts > 1 && n < parts && mounted) {
+          final go = await confirm(context, Loc.t('Part $n of $parts done', 'حصہ $n از $parts مکمل'),
+              Loc.t('Print the next $part challans?', 'اگلے $part چالان پرنٹ کریں؟'), yes: Loc.t('Next', 'اگلا'));
+          if (!go) break;
+        }
       }
-      final b = await PdfService.challans(data);
-      await PdfService.printPdf(b, 'Challans ${Challan.monthLabel(_ym)}');
     } catch (e) {
       if (mounted) toast(context, '$e');
     } finally {

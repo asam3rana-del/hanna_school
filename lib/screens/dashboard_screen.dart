@@ -206,7 +206,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
       );
 
   Widget _stats(DashboardStats s) {
-    final pct = s.monthBilled > 0 ? (s.month / s.monthBilled * 100).clamp(0, 999).round() : 0;
     final cards = [
       StatCard(
         icon: Icons.account_balance_wallet_outlined,
@@ -214,7 +213,7 @@ class _DashboardScreenState extends State<DashboardScreen> with AutoRefresh {
         value: Fmt.money(s.month),
         color: pal.green,
         soft: pal.greenSoft,
-        hint: s.monthBilled > 0 ? Loc.t('$pct% of ${Fmt.number(s.monthBilled)} billed', '${Fmt.number(s.monthBilled)} میں سے $pct%') : null,
+        hint: Loc.t("Includes old dues paid this month", 'اس مہینے ادا ہونے والا پرانا بقایا بھی'),
         onTap: Session.canManage ? () => push(context, const ReportsScreen()) : null,
       ),
       StatCard(

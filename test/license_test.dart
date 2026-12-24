@@ -58,4 +58,13 @@ void main() {
     expect(LicenseService.trialStatus(start, DateTime.utc(2026, 11, 14)).kind, LicenseKind.trial);
     expect(LicenseService.trialStatus(start, DateTime.utc(2026, 11, 15)).kind, LicenseKind.expired);
   });
+
+  test('device id from hardware is stable, per app, and readable', () {
+    final a = LicenseService.idFromHardware('a1b2c3d4e5f60708');
+    expect(a, LicenseService.idFromHardware('A1B2C3D4E5F60708 '));
+    expect(a, matches(RegExp(r'^HF-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$')));
+    expect(a == LicenseService.idFromHardware('a1b2c3d4e5f60709'), isFalse);
+    expect(LicenseService.planLabel('trial'), '14-day trial');
+    expect(LicenseService.planLabel('demo'), 'Free demo');
+  });
 }

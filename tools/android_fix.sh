@@ -183,6 +183,34 @@ sed -i 's/io\.flutter\.embedding\.android\.FlutterActivity\b/io.flutter.embeddin
 cat "$MAIN"
 grep -q "FlutterFragmentActivity" "$MAIN" || { echo "ERROR: MainActivity not switched to FlutterFragmentActivity"; exit 1; }
 
+# 2b) License ki pakki Device ID: Android ID (reinstall / clear data par wahi rehti hai — trial reset nahi hota).
+if [[ "$MAIN" == *.kt ]]; then
+  PKG=$(grep -m1 '^package ' "$MAIN" | sed 's/^package //; s/[[:space:]]*$//')
+  cat > "$MAIN" <<KOT
+package $PKG
+
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterFragmentActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hanna/device").setMethodCallHandler { call, result ->
+            if (call.method == "androidId") {
+                result.success(Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "")
+            } else {
+                result.notImplemented()
+            }
+        }
+    }
+}
+KOT
+  cat "$MAIN"
+  grep -q 'hanna/device' "$MAIN" || { echo "ERROR: device channel not added"; exit 1; }
+fi
+
 # 3) Themes must be AppCompat based (BiometricPrompt requirement)
 for f in android/app/src/main/res/values/styles.xml android/app/src/main/res/values-night/styles.xml; do
   [ -f "$f" ] || continue

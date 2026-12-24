@@ -31,6 +31,7 @@ class _StudentsScreenState extends State<StudentsScreen> with AutoRefresh {
   String? _classId;
   String _filter = 'active'; // active / dues / left / passed / all
   bool _loading = true;
+  Map<String, int> _dups = {};
 
   @override
   void initState() {
@@ -56,8 +57,10 @@ class _StudentsScreenState extends State<StudentsScreen> with AutoRefresh {
     };
     final l = await StudentRepo.summaries(classId: _classId, status: status);
     final c = await ClassRepo.all();
+    final d = await StudentRepo.duplicateCodes();
     if (!mounted) return;
     setState(() {
+      _dups = d;
       _all = l;
       _classes = c;
       _loading = false;
@@ -157,6 +160,33 @@ class _StudentsScreenState extends State<StudentsScreen> with AutoRefresh {
             ),
           ]),
         ),
+        if (_dups.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: PCard(
+              borderColor: pal.amber.withValues(alpha: 0.7),
+              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+              child: Row(children: [
+                Icon(Icons.warning_amber_rounded, color: pal.amber),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    Loc.t('Same admission no on more than one student (made on two devices): ${_dups.keys.take(4).join(', ')}',
+                        'ایک داخلہ نمبر ایک سے زیادہ طلبہ پر (دو ڈیوائسز پر بنے): ${_dups.keys.take(4).join('، ')}'),
+                    style: TextStyle(color: pal.ink, fontSize: 12.5),
+                  ),
+                ),
+                if (Perm.canManage)
+                  TextButton(
+                    onPressed: () async {
+                      final n = await StudentRepo.fixDuplicateCodes();
+                      if (context.mounted) toast(context, Loc.t('$n admission no changed', '$n داخلہ نمبر بدلے'));
+                    },
+                    child: Text(Loc.t('Fix', 'درست کریں'), style: TextStyle(color: pal.gold, fontWeight: FontWeight.w800)),
+                  ),
+              ]),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: ChoiceChips<String>(

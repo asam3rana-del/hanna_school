@@ -14,7 +14,7 @@ GitHub Actions > **Build** > artifact **android-aab** (`app-release.aab`). Yeh P
 4. **Privacy policy URL:** https://github.com/asam3rana-del/hanna_school/blob/main/docs/PRIVACY_POLICY.md
    (repo private karna ho to yeh page kahin public rakhein — warna Google reject karta hai.)
 5. **App access:** "All or some functionality is restricted" → reviewer ke liye: "Create a school and owner
-   account on first launch (any name/password). 14-day trial, no license needed for review."
+   account on first launch (any name/password). Free demo (up to 30 students), no license needed for review."
 6. **Ads:** No ads.
 7. **Content rating:** Utility / productivity, koi violence wagera nahi.
 8. **Target audience:** **18+** (app school staff ke liye hai, bachchon ke liye nahi). "Appeals to children?" → No.
